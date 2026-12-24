@@ -231,7 +231,8 @@ V.ecrans=function(){
   var c=cfg(), k=c.bonusKinds, n=EB.state.news||{}, items=(n.items||[]);
   var h='<div class="card"><h2>Écrans d\'accueil</h2>'+
     row('Durée','', sel('homeSeconds', c.homeSeconds, [[10,'10 s'],[15,'15 s'],[20,'20 s'],[30,'30 s'],[45,'45 s'],[60,'1 min'],[90,'1 min 30'],[120,'2 min']]))+
-    row('Météo','Réelle à Bordeaux, ou forcée pour essayer', sel('weatherMode', c.weatherMode, [['auto','Réelle'],['soleil','Soleil'],['couvert','Couvert'],['pluie','Pluie'],['orage','Orage'],['nuit','Nuit']]))+'</div>';
+    row('Météo','Réelle à Bordeaux, ou forcée pour essayer', sel('weatherMode', c.weatherMode, [['auto','Réelle'],['soleil','Soleil'],['couvert','Couvert'],['pluie','Pluie'],['orage','Orage'],['nuit','Nuit']]))+
+    row('Conseil sur le téléphone','QR code et code du jour sur l\'accueil', sw('conseilQR', c.conseilQR===true))+'</div>';
   h+=hoursCard();
   h+='<div class="card"><h2>Écrans bonus</h2>'+
     '<div class="hint" style="margin-bottom:6px">Choisis à quelle fréquence chaque écran passe. Un passage = une vidéo et les écrans qui la précèdent.</div>'+

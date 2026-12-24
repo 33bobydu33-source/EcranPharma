@@ -11,6 +11,10 @@
         ".read": "$p.length == 6",
         ".write": "$p.length == 6"
       }
+    },
+    "conseil": {
+      ".read": true,
+      ".write": false
     }
   }
 }

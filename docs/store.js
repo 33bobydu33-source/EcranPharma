@@ -14,7 +14,7 @@
     news: true, newsAuto: true, newsSeconds: 16, newsEvery: 3,
     bonusCount: 2, bonusKinds: { quiz:true, air:true, services:true, equipe:true, enfants:true, conseil:true, semaine:true }, weekCarousel: true, weekDaySeconds: 6, garde: true, gardeFrom: '18:00',
     rappel: 'every', newsSource: 'site', rappelId: '', weatherMode: 'auto',
-    hoursOn: '', hoursOff: '', gasUrl: '', name: 'Pharmacie de la Benauge'
+    hoursOn: '', hoursOff: '', gasUrl: '', conseilQR: false, name: 'Pharmacie de la Benauge'
   };
   EB.OPENING = { show:true, seconds:12, title:'Votre pharmacie vous accueille',
     lines:[ { days:'Du lundi au vendredi', hours:'8h30 – 19h30' }, { days:'Le samedi', hours:'8h30 – 13h00 et 14h00 – 19h30' } ],
