@@ -4252,11 +4252,13 @@ const ORDO_MOTIFS = {
     alerte:'Gencives qui saignent, dent douloureuse ou haleine qui persiste malgré une bonne hygiène : dentiste. Avec brûlures d’estomac ou nez bouché qui dure : médecin.'},
   saignement_nez:{label:'Saignement de nez', sous:'Arrêter le saignement, éviter les récidives', groupe:'yeux_orl', regles:[
     {nom:/coalgan|bloxang|hemost.*(ouate|eponge|baton)/, toutAge:true, label:'Mèche ou ouate hémostatique', dire:'Introduire doucement dans la narine qui saigne, puis pincer le nez.', sinon:'Mèche hémostatique, à demander au comptoir'},
-    {nom:/serum phys|physiodose|marimer|isotoni|eau de mer/, sauf:/hypertoni|bouche|bebe|bb|axynov|versol|\b1 ?l\b|500 ?ml/, label:'Hydrater le nez', dire:'Sérum physiologique ou eau de mer, surtout en hiver, pour éviter que la muqueuse sèche.', facultatif:true}],
+    {nom:/serum phys|physiodose|marimer|isotoni|eau de mer/, sauf:/irrig|sachet|embout|recharge|hypertoni|bouche|bebe|bb|axynov|versol|\b1 ?l\b|500 ?ml/, label:'Hydrater le nez', dire:'Sérum physiologique ou eau de mer, surtout en hiver, pour éviter que la muqueuse sèche.', facultatif:true}],
     conseils:['S’asseoir penché en avant, jamais la tête en arrière.', 'Pincer le bas du nez pendant 10 minutes sans relâcher, en respirant par la bouche.', 'Ne pas se moucher dans les heures qui suivent.'],
     alerte:'Saignement qui continue après 2 fois 10 minutes, très abondant, après un choc à la tête, ou sous anticoagulant : appelez le 15. Saignements fréquents : médecin.'},
   allergies:{label:'Allergie aux pollens, rhume des foins', sous:'Éternuements, nez qui coule, yeux qui grattent', groupe:'yeux_orl', regles:[
-    {nom:/isotoni|serum phys|physiodose|marimer isot|quinton|sandoz eau de mer iso/, sauf:/bouche|axynov|versol|\b1 ?l\b|500 ?ml/, non:/hyperton|bouche|rhume/, label:'Lavage du nez', dire:'Matin, soir et en rentrant de dehors, pour éliminer les pollens.'},
+    {nom:/isotoni|serum phys|physiodose|marimer isot|quinton|sandoz eau de mer iso/, sauf:/irrig|sachet|embout|recharge|bouche|axynov|versol|\b1 ?l\b|500 ?ml/, non:/hyperton|bouche|rhume/, label:'Lavage du nez', dire:'Matin, soir et en rentrant de dehors, pour éliminer les pollens.'},
+    {nom:/rhino horn|netiflow kit|marimer kit irrig/, sauf:/junior|\bjr\b/, pasEnfant:true, apres:/netiflow|marimer/, label:'Corne de lavage (Rhino Horn)', dire:'1 à 3 fois par jour : une dose de sel dans l’eau tiède, bouillie puis refroidie. Se moucher ensuite doucement.', sinon:'Corne de lavage de nez, à demander au comptoir'},
+    {nom:/rhino horn jun/, enfantSeul:true, toutAge:true, label:'Corne de lavage enfant (Rhino Horn Junior)', dire:'Dès 4 ans, avec l’aide d’un adulte : une dose de sel dans l’eau tiède, bouillie puis refroidie. Se moucher ensuite doucement.', facultatif:true},
     {nom:/actirhino|prorhinel allerg|phytosun.*allerg|allergoforce|allerg.*spr/, sauf:/dermallerg|acar/, label:'Spray nasal barrière', dire:'Avant de sortir : il forme un film qui limite le contact avec les pollens.'},
     {nom:/^$/, label:'Antihistaminique', dire:'Le pharmacien vérifie qu’il convient (âge, grossesse, somnolence, conduite).', sinon:'Antihistaminique (cétirizine, loratadine…) ou collyre anti-allergique, à demander au comptoir', med:true},
     {nom:/dermallergo yeux|sensioptic/, nonEnfant:/sensioptic/, label:'Soin pour les yeux irrités', dire:'Pour apaiser le contour des yeux qui gratte.', facultatif:true}],
@@ -4417,10 +4419,11 @@ const ORDO_MOTIFS = {
     conseils:['Boire 1,5 à 2 litres d’eau par jour.', 'Ne pas se retenir d’uriner, uriner après les rapports.', 'La pharmacie peut faire un test urinaire rapide (femmes de 16 à 65 ans, hors grossesse) et délivrer l’antibiotique s’il est positif.'],
     alerte:'Fièvre, douleur dans le dos, sang dans les urines, homme, grossesse, ou brûlures depuis plus de 2 jours : consultez rapidement.'},
   nez:{label:'Nez bouché, rhume', sous:'Lavage du nez, décongestionner', groupe:'yeux_orl', regles:[
-    {nom:/eau de mer|hygiene nez|hyg nas|hygien nas|isoton|marimer|physiomer jet|nasaly eau|humer hygiene|quinton|sterimar|respimer spray isotonique/, sauf:/oreille/, sinon:'Spray d’eau de mer pour le nez, à demander au comptoir', non:/hyperton|bouche|rhume/, label:'Lavage du nez à l’eau de mer', dire:'Plusieurs fois par jour, une narine après l’autre, puis se moucher.'},
+    {nom:/eau de mer|hygiene nez|hyg nas|hygien nas|isoton|marimer|physiomer jet|nasaly eau|humer hygiene|quinton|sterimar|respimer spray isotonique/, sauf:/irrig|sachet|embout|recharge|oreille/, sinon:'Spray d’eau de mer pour le nez, à demander au comptoir', non:/hyperton|bouche|rhume/, label:'Lavage du nez à l’eau de mer', dire:'Plusieurs fois par jour, une narine après l’autre, puis se moucher.'},
     {nom:/hyperton|nez (tres )?bouche|rhume triple|physiomer rhume/, nonEnfant:/triple|phytovex/, label:'Spray eau de mer hypertonique', dire:'Quand le nez est bouché, 2 à 3 fois par jour.'},
     {nom:/mouche|seringue.*nas|seringues nasales/, seulBebe:true, toutAge:true, label:'Mouche-bébé, lavage', dire:'Après le lavage, pour dégager le nez de bébé.', facultatif:true},
-    {nom:/rhino horn|netiflow/, pasBebe:true, label:'Lave-nez', dire:'Pour un lavage complet à l’eau salée, selon la notice, avec de l’eau bouillie puis refroidie.', facultatif:true},
+    {nom:/rhino horn|netiflow kit|marimer kit irrig/, sauf:/junior|\bjr\b/, pasEnfant:true, apres:/netiflow|marimer/, label:'Corne de lavage (Rhino Horn)', dire:'1 à 3 fois par jour : une dose de sel dans l’eau tiède, bouillie puis refroidie. Se moucher ensuite doucement.', sinon:'Corne de lavage de nez, à demander au comptoir'},
+    {nom:/rhino horn jun/, enfantSeul:true, toutAge:true, label:'Corne de lavage enfant (Rhino Horn Junior)', dire:'Dès 4 ans, avec l’aide d’un adulte : une dose de sel dans l’eau tiède, bouillie puis refroidie. Se moucher ensuite doucement.', facultatif:true},
     {nom:/inhal|aromaforce|spray nasal max|phytosun spray nasal|naturactiv spray nasal|propolis spr nasal|puressent respir/, sauf:/masq|chamb|ch inhal|kit|nourriss|enf|sirop|\bsir\b|\bjr\b|\bpast|\bgom\b|^(?!.*\bnez\b).*\bgorge\b|assaini|defens|bronch|\bvide\b|inhalateur cooper/, adulte:true, label:'Aromathérapie', dire:'Pour respirer plus librement. Pas avant 6 ans, ni enceinte, allaitante, asthme ou épilepsie.', facultatif:true}],
     conseils:['Se moucher souvent, une narine après l’autre, mouchoir jetable.', 'Bien boire, aérer la chambre. Adulte : surélever la tête la nuit. Jamais chez le nourrisson, qui dort à plat sur le dos, sans oreiller ni cale.', 'Bébé : lavage du nez avant les biberons et le coucher.'],
     alerte:'Fièvre au-delà de 3 jours, douleur forte de l’oreille ou des sinus, gêne pour respirer, bébé de moins de 3 mois qui a du mal à téter : avis médical.'},
@@ -4436,7 +4439,7 @@ const ORDO_MOTIFS = {
     conseils:['Boire souvent, humidifier l’air de la chambre, aérer, ne pas fumer ni laisser fumer à la maison.', 'Un peu de miel apaise (pas avant 1 an).', 'Adulte et grand enfant : surélever légèrement la tête le soir pour limiter les quintes. Jamais chez le nourrisson, qui dort à plat sur le dos, sans oreiller ni cale.', 'Ne pas associer un sirop pour la toux sèche à un sirop pour la toux grasse.'],
     alerte:'Bébé de moins de 2 ans : pas de sirop, lavages du nez et avis médical. Toux de plus de 3 semaines, sifflements, essoufflement, toux à l’effort, fièvre, sang dans les crachats, toux apparue sous un nouveau traitement : avis médical. Pas d’amélioration après 5 jours : avis médical.'},
   toux_grasse:{label:'Toux grasse, bronches encombrées', sous:'Toux avec glaires, nez encombré', groupe:'yeux_orl', regles:[
-    {nom:/serum physio.*(dose|5ml)|physiodose|humer hygiene nez|hygiene nez|marimer|respimer spray isotonique|eau de mer/, sauf:/oreille|spray nasal|decongest/, non:/hyperton|bouche|rhume/, label:'Lavage du nez', dire:'Plusieurs fois par jour, surtout avant les repas et le coucher, pour évacuer les sécrétions qui descendent dans la gorge.'},
+    {nom:/serum physio.*(dose|5ml)|physiodose|humer hygiene nez|hygiene nez|marimer|respimer spray isotonique|eau de mer/, sauf:/irrig|sachet|embout|recharge|oreille|spray nasal|decongest/, non:/hyperton|bouche|rhume/, label:'Lavage du nez', dire:'Plusieurs fois par jour, surtout avant les repas et le coucher, pour évacuer les sécrétions qui descendent dans la gorge.'},
     {nom:/sirop|\btoux\b|\btx\b|bronch|expector|mucol|fluidif|lierre|thym|prospan/, sauf:/sech|irrit|drill|bonbon|pastill|stick|huile|baume|inhal|chambre|kit |humer|spray|\\bspr\\b|nasal|eucalyp|autotest|miel .*(creme|gel|savon|stick)|nuxe|mkl|reve|rêve|abricot|amande|gaulth|propolis|ricqles|hyalugel|vicks|aromaself|pranarom|naturactive he|aromaforce caps|aromaforce stick/, parAge:true, pasBebe:true, pasGrossesse:true, label:'Sirop pour la toux grasse', dire:'À la dose indiquée selon l’âge. Il aide à évacuer les glaires : ne pas y associer un sirop pour la toux sèche.', sinon:'Sirop expectorant ou fluidifiant, à demander au comptoir', pro:'Pas de mucolytique ni d’expectorant avant 2 ans. Grossesse ou allaitement : avis du pharmacien. Pas d’amélioration après 5 jours : médecin.'}],
     conseils:['Respecter la toux : elle sert à évacuer les glaires, ne pas la bloquer avec un sirop contre la toux sèche.', 'Boire beaucoup pour fluidifier les sécrétions, lavages du nez fréquents.', 'Humidifier l’air, aérer, ne pas fumer ni laisser fumer à la maison.', 'Le traitement du comptoir est court : quelques jours seulement.'],
     alerte:'Bébé de moins de 2 ans : pas de sirop, lavages du nez et avis médical. Toux de plus de 3 semaines, crachats avec du sang, fièvre qui dure, essoufflement ou sifflements : avis médical. Toux grasse du matin chez un fumeur : à faire évaluer par un médecin.'},
@@ -4727,7 +4730,7 @@ const ORDO_SYMPT = {
   secheresse_intime:'secheresse intime;secheresse vaginale;secheresse vulvaire;douleur rapport;rapports douloureux;menopause secheresse;lubrifiant;gel intime;atrophie vaginale',
   mycose_intime:'mycose vaginale;mycose intime;mycose;candidose;demangeaisons intimes;demangeaison intime;demangeaisons vagin;demangeaisons vaginales;vagin qui gratte;vulve qui gratte;brulures intimes;pertes blanches;irritation intime;vaginose;infection vaginale;gynopura;mycohydralin',
   cystite:'cystite;cystites;infection urinaire;brulures urinaires;brulure en urinant;envie frequente d uriner;mal en urinant;canneberge;cranberry;pipi qui brule',
-  nez:'nez bouche;nez qui coule;nez pris;rhume;rhinite;rhinopharyngite;sinusite;sinus;lavage de nez;lavage nez;eau de mer;spray nasal;mouche bebe;bebe nez bouche;nez bouche bebe;physiomer;sterimar;moucher;congestion nasale;allergie nez;rhumes;nez qui goutte;nez encombre;nez;eternuements;eternue;bronchiolite;ORL;bebe rhume;enfant rhume;enfant enrhume',
+  nez:'rhino horn;rhinohorn;corne de lavage;corne nez;lave nez;douche nasale;irrigation nasale;nez bouche;nez qui coule;nez pris;rhume;rhinite;rhinopharyngite;sinusite;sinus;lavage de nez;lavage nez;eau de mer;spray nasal;mouche bebe;bebe nez bouche;nez bouche bebe;physiomer;sterimar;moucher;congestion nasale;allergie nez;rhumes;nez qui goutte;nez encombre;nez;eternuements;eternue;bronchiolite;ORL;bebe rhume;enfant rhume;enfant enrhume',
   gorge:'mal de gorge;maux de gorge;gorge irritee;gorge qui pique;gorge qui gratte;gorge qui brule;gorge seche;mal a avaler;difficulte a avaler;angine;angines;pharyngite;laryngite;voix cassee;extinction de voix;enrouement;pastilles gorge;pastille;strepsils;spray gorge;spray mal de gorge;voix;mononucleose;miel',
   toux_seche:'toux;tousse;toux seche;toux d irritation;toux irritative;toux qui gratte;toux nocturne;toux la nuit;quintes de toux;toux enfant;toux bebe;toux du soir;sirop;sirop toux;sirop toux seche;bebe tousse;enfant tousse',
   toux_grasse:'toux;tousse;toux grasse;toux avec glaires;glaires;crachats;bronches encombrees;bronchite;encombrement;toux productive;toux enfant;toux bebe;toux mixte;sirop;sirop toux;sirop toux grasse;expectorant;mucolytique;bronches;poumons;encombrement bronchique;expectorations;mucus;bebe tousse;enfant tousse',
@@ -7019,7 +7022,18 @@ function exporterPrix(){
 /* ---------- publication pour les téléphones des patients ----------
    La page ouverte dans Claude ne peut pas joindre Firebase. Elle dépose la base dans un brouillon Gmail
    (rien n’est envoyé) ; un script Google, installé une fois, la recopie dans Firebase puis supprime le brouillon.
-   Partent seulement les produits en stock avec une fiche validée, jamais un médicament (CIP 34009…). */
+   Partent seulement les produits en stock avec une fiche validée, et ceux que les « maux » reconnaissent à leur nom
+   (lavage de nez, pansements…), jamais un médicament (CIP 34009…). */
+function produitsPublics(){
+  const regles = Object.values(ORDO_MOTIFS).flatMap(m => m.regles || []).filter(r => r.nom);
+  return produits.filter(p => {
+    if(!(p.stock > 0) || String(p.ean).startsWith('34009')) return false;
+    if(p.valide && !p.ignore) return true;
+    if(estMasque(p) || PROMO_NOM.test(norm(p.nom || ''))) return false;
+    const t = norm(p.nom + ' ' + (p.nomPatient || ''));
+    return regles.some(r => r.nom.test(t) && !(r.sauf && r.sauf.test(t)));
+  });
+}
 const MARQUE_PUB = '[CONSEIL-PUBLICATION]';
 const CHAMPS_PUBLICS = ['ean', 'nom', 'nomPatient', 'marque', 'labo', 'gamme', 'forme', 'prix', 'univers', 'etape', 'besoins', 'types_peau',
   'zones', 'precautions', 'conseil', 'teints', 'modeEmploi', 'allegations', 'produitAssocie', 'prise', 'coeur', 'nature'];
@@ -7047,7 +7061,7 @@ async function photosPubliees(){
 }
 async function publierPhotos(tout){
   const voulues = new Map();                                       // clé → photo
-  for(const p of produits) if(p.stock > 0 && p.valide && !p.ignore && !String(p.ean).startsWith('34009') && clePhoto(p)) voulues.set(clePhoto(p), p.photo);
+  for(const p of produitsPublics()) if(clePhoto(p)) voulues.set(clePhoto(p), p.photo);
   const faites = tout ? new Set() : await photosPubliees();
   for(const k of [...faites]) if(!voulues.has(k)) faites.delete(k);
   const noter = async () => { const l = [...faites]; if(BASE) await BASE.doc('config/photosPub').set({l}); else LS.set('cp_photos_pub', l); };
@@ -7081,14 +7095,14 @@ async function publierPhotos(tout){
 }
 function basePublique(){
   const l = [];
-  for(const p of produits){
-    if(!(p.stock > 0) || !p.valide || p.ignore || String(p.ean).startsWith('34009')) continue;
+  for(const p of produitsPublics()){
     const q = {};
     for(const k of CHAMPS_PUBLICS) if(![undefined, null, '', false].includes(p[k])) q[k] = p[k];
     for(const k of ['besoins', 'types_peau', 'zones', 'precautions']) if(!q[k]) q[k] = [];
     for(const k of ['nom', 'marque', 'gamme', 'etape', 'conseil']) if(!q[k]) q[k] = '';
     if(clePhoto(p)) q.ph = clePhoto(p);
-    Object.assign(q, {stock:1, peremption:'', valide:true});          // ni quantités ni dates
+    Object.assign(q, {stock:1, peremption:'', valide:!!(p.valide && !p.ignore)});
+    if(p.ignore) q.ignore = true;          // ni quantités ni dates
     l.push(q);
   }
   const reglages = {};
@@ -7126,7 +7140,7 @@ function cartePublication(){
   const d = meta.publie;
   return `<div class="card">
       <div class="label">Téléphones des patients</div>
-      <p class="small">À refaire après un import ou des fiches modifiées. Partent seulement les produits en stock avec une fiche validée et leurs photos : ni quantités, ni médicaments, ni code PIN.</p>
+      <p class="small">À refaire après un import ou des fiches modifiées. Partent les produits en stock avec une fiche validée ou proposés dans les maux, et leurs photos : ni quantités, ni médicaments, ni code PIN.</p>
       ${DISPO.mail ? `<button class="btn primary" onclick="publierBase()"${S.publication ? ' disabled' : ''}>${S.publication ? 'Publication…' : 'Publier sur les téléphones'}</button>`
         : '<p class="small">Disponible quand l’appli est ouverte dans Claude avec Gmail connecté.</p>'}
       ${S.pubPhotos ? `<p class="small" role="status">${esc(S.pubPhotos)}</p>` : ''}
