@@ -2426,10 +2426,9 @@ function toucherPoint(k){
   render();
 }
 function validerToucher(){
-  // Les suggestions d'un passage précédent sont retirées avant de reprendre ce qui est touché maintenant.
-  ['besoin', 'besoin2'].forEach(k => { if(S.suggest[k] && S.answers[k] === S.suggest[k]) delete S.answers[k]; });
-  S.suggest = {};
-  suggerer((S.touche && S.touche.obs) || {});
+  // Ce qui est touché coche la liste suivante, où tout peut être corrigé.
+  const t = S.touche || {obs:{}}, vu = JSON.stringify(t.obs);
+  if(vu !== t.vu){ S.suggest = {}; if(t.vu !== undefined || Object.values(t.obs).some(n => n)) poserGenes([]); suggerer(t.obs); t.vu = vu; }   // dessin inchangé : on garde ce qui a été corrigé dans la liste
   versQuestions();
 }
 
@@ -2454,24 +2453,24 @@ function questions(){
   const b = Object.entries(BESOINS[z]);
   const l = questionsPeau(z, b);
   if(S.affine) return l.filter(q => S.affine.includes(q.id));
-  return S.express ? l.filter(q => ['zone', 'peau', 'besoin', 'secu'].includes(q.id)) : l.filter(q => q.id !== 'secu');
+  return S.express ? l.filter(q => ['zone', 'genes', 'peau', 'secu'].includes(q.id)) : l.filter(q => q.id !== 'secu');
 }
 /* Conseil express : 4 questions, puis « Affiner » pour le reste. La grossesse et le traitement tiennent en une seule question de sécurité. */
 function affinerRoutine(){
-  const l = ['teint', 'sensible', 'besoin2', 'spf'];
+  const l = ['teint', 'sensible', 'spf'];
   S.affine = l; S.affine = questions().map(q => q.id).filter(id => S.answers[id] === undefined);
   if(!S.affine.length){ S.affine = null; S.express = false; return render(); }
   S.q = 0; S.alt = {}; S.force = {}; S.printState = ''; go('questions');
 }
 function questionsPeau(z, b){
   return [
-    {id:'zone', t:'De quelle zone voulez-vous prendre soin ?', o:settings.zones.map(v => [v, ZONES[v]])},
+    {id:'zone', skip:settings.zones.length < 2, t:'De quelle zone voulez-vous prendre soin ?', o:settings.zones.map(v => [v, ZONES[v]])},
+    {id:'genes', multi:true, max:2, ordre:true, t:'Qu’est-ce qui vous gêne ?', o:b, alerte:v => liste(v).includes('eczema') ? ALERTE_ECZEMA : null,
+      s:liste(S.suggest.genes).length ? `${S.ai ? 'Repris de la photo' : 'Repris du dessin'} : décochez ou changez si besoin. Deux choix au maximum${liste(S.suggest.genes).length > 2 ? ', les plus marqués sont cochés' : ''}.` : 'Deux choix au maximum, le plus gênant en premier.'},
     {id:'peau', t:'Comment est votre peau ?', s:'Pensez à votre peau en fin de journée.', skip:z!=='visage',
       o:[['grasse','Grasse, brille partout'],['mixte','Mixte, brille sur le front et le nez'],['normale','Normale'],['seche','Sèche, tire']]},
     {id:'teint', t:'Quel est votre teint ?', s:'Certaines gammes sont faites pour les peaux claires, mates ou foncées.', o:[['clair','Clair, rougit ou brûle facilement'],['mat','Mat, intermédiaire'],['fonce','Foncé, peau noire ou métisse']]},
     {id:'sensible', t:'Votre peau réagit-elle facilement (rougeurs, picotements) ?', o:[['non','Non'],['oui','Oui']]},
-    {id:'besoin', t:'Qu’est-ce qui vous gêne le plus ?', o:b, alerte:v => v === 'eczema' ? ALERTE_ECZEMA : null},
-    {id:'besoin2', t:'Autre chose vous gêne ?', o:[['aucune','Non, pas d’autre gêne']].concat(b.filter(x => x[0] !== S.answers.besoin)), alerte:v => v === 'eczema' ? ALERTE_ECZEMA : null},
     {id:'spf', skip:z!=='visage', t:'Voulez-vous que votre crème de jour protège aussi du soleil ?', s:'Conseillé si vous êtes souvent dehors, ou si vous avez des taches : un seul geste le matin.', o:[['oui','Oui, une crème avec protection solaire'],['non','Non, je mets un solaire à part'],['nsp','Je ne sais pas, conseillez-moi']]},
     {id:'age', skip:!!(S.profil && S.profil.age), t:'Quel âge avez-vous ?', o:[['moins25','Moins de 25 ans'],['25a45','25 à 45 ans'],['plus45','Plus de 45 ans']]},
     {id:'secu', multi:true, seul:'aucun', auto:true, t:S.answers.sexe === 'homme' ? 'Avez-vous un traitement pour la peau ?' : 'Êtes-vous dans l’un de ces cas ?', s:'Pour écarter les produits qui ne vous conviennent pas.',
@@ -2482,6 +2481,19 @@ function questionsPeau(z, b){
       alerte:v => v !== 'non' ? ['Votre pharmacien prend le relais','Avec un traitement en cours, pas de soin actif (anti-imperfections, exfoliant, anti-âge) : votre pharmacien vous conseille.'] : null}
   ].filter(q => !q.skip);
 }
+/* Le moteur de choix lit « besoin » et « besoin2 » : ce sont les deux gênes cochées, dans l'ordre. */
+function poserGenes(l){ const a = S.answers; a.genes = l.length ? l : undefined; a.besoin = l[0]; a.besoin2 = l.length ? l[1] || 'aucune' : undefined; }
+/* Après la zone : dessin à toucher ou photo, seulement pour le visage d'un adulte. */
+const etapeVisage = () => S.univers === 'peau' && S.answers.zone === 'visage' && !S.modif && !S.affine && S.profil && S.profil.age !== 'mineur' ? (settings.sansIA ? 'toucher' : photoIA() ? 'consent' : '') : '';
+const rangQuestion = id => Math.max(0, questions().findIndex(q => q.id === id));
+function apresZone(){
+  const e = etapeVisage();
+  if(!e) return versQuestions();
+  if(e === 'toucher' && !S.touche) S.touche = {obs:{}, montrer:false};
+  go(e);
+}
+function choisirPhoto(oui){ S.usedPhoto = oui; if(!oui){ if(S.ai) poserGenes([]); S.ai = null; S.suggest = {}; } oui ? go('photo') : versQuestions(); }
+function avantZone(){ if(settings.zones.length < 2) return go('profil'); S.q = 0; go('questions'); }
 function repondre(id, v){
   const a = S.answers;
   const q = questions().find(x => x.id === id);
@@ -2489,15 +2501,16 @@ function repondre(id, v){
     let l = liste(a[id]);
     if(l.includes(v)) l = l.filter(x => x !== v);
     else if(v === q.seul) l = [v];
-    else { l = l.filter(x => x !== q.seul); if(q.max && l.length >= q.max) return; l = l.concat([v]); }
+    else { l = l.filter(x => x !== q.seul); if(q.max && l.length >= q.max){ if(id === 'genes') toast('Deux choix au maximum : décochez-en un d’abord.'); return; } l = l.concat([v]); }
     a[id] = l.length ? l : undefined;
+    if(id === 'genes') poserGenes(l);
     if(id === 'secu'){ a.grossesse = l.includes('grossesse') ? 'oui' : 'non'; a.traitement = l.includes('traitement') ? 'oui' : 'non'; }
     render();
     const i0 = S.q; clearTimeout(S.autoT);
     if(q.auto && v === q.seul && l.includes(v)) S.autoT = setTimeout(() => { if(S.screen === 'questions' && S.q === i0 && liste(S.answers[id]).includes(v)) suivant(); }, 300);
     return;
   }
-  if(S.univers === 'peau' && id === 'zone' && a.zone !== v){ delete a.besoin; delete a.besoin2; delete a.peau; S.suggest = {}; S.ai = null; S.aiError = ''; if(S.touche) S.touche.obs = {}; }
+  if(S.univers === 'peau' && id === 'zone'){ S.zoneOk = true; if(a.zone !== v){ delete a.besoin; delete a.besoin2; delete a.genes; delete a.peau; S.suggest = {}; S.ai = null; S.aiError = ''; S.usedPhoto = false; S.touche = null; } }
   if(id === 'besoin' && a.besoin2 === v) delete a.besoin2;
   if(id === 'public' && v === 'enfant' && a.direct && liste(a.besoins).some(b => !nutriOk(b, 'enfant')))   // sujet non proposé chez l'enfant : retour au choix des sujets, le reste reste coché
     return nutriRetour('enfant', liste(a.besoins), 'Un sujet choisi n’est pas proposé chez l’enfant : il a été retiré.');
@@ -2511,14 +2524,16 @@ function repondre(id, v){
 function precedent(){
   if(S.affine && S.q === 0){ S.affine = null; return go('routines'); }
   if(S.modif && questions().every(q => liste(S.answers[q.id]).length)){ S.modif = false; return go('routines'); }
+  if(S.univers === 'peau' && !S.affine && (questions()[S.q] || {}).id === 'genes'){ const e = etapeVisage(); return e ? go(e === 'consent' && S.usedPhoto ? 'photo' : e) : avantZone(); }
   if(S.q > 0){ S.q--; render(); }
   else if(S.answers.direct === 'nutri') nutriRetour(S.answers.public, liste(S.answers.besoins));
-  else go(S.usedPhoto ? 'photo' : (S.univers === 'peau' ? (S.touche ? 'toucher' : photoIA() && S.answers.age !== 'mineur' ? 'consent' : 'profil') : 'accueil'));
+  else go(S.univers === 'peau' ? 'profil' : 'accueil');
 }
 /* Depuis les produits : corriger une seule réponse, puis revenir aux produits. */
 function modifierReponse(k){ S.modif = true; S.alt = {}; S.force = {}; S.printState = ''; S.q = k; go('questions'); }
 function suivant(){
   const qs = questions();
+  if(S.univers === 'peau' && !S.modif && !S.affine && (qs[S.q] || {}).id === 'zone') return apresZone();
   if(S.modif || S.q >= qs.length - 1){
     const manque = qs.findIndex(q => !liste(S.answers[q.id]).length);
     if(manque >= 0){ S.q = manque; render(); window.scrollTo(0,0); return; }
@@ -2570,12 +2585,10 @@ function preremplir(){
   suggerer(a.observations || {});
   if(a.teint){ S.answers.teint = a.teint; S.suggest.teint = a.teint; }
 }
-/* Les deux gênes les plus marquées pré-remplissent les questions. */
+/* Les deux gênes les plus marquées sont cochées d'avance ; les autres restent signalées dans la liste. */
 function suggerer(obs){
   const tri = Object.keys(BESOINS[S.answers.zone]).filter(k => (obs[k]||0) >= 1).sort((x,y) => obs[y] - obs[x]);
-  if(tri[0]){ S.answers.besoin = tri[0]; S.suggest.besoin = tri[0]; }
-  if(tri[1]){ S.answers.besoin2 = tri[1]; S.suggest.besoin2 = tri[1]; }
-  if(S.answers.besoin2 === S.answers.besoin) delete S.answers.besoin2;
+  if(tri.length){ S.suggest.genes = tri; poserGenes(tri.slice(0, 2)); }
 }
 function boutonPhoto(txt){
   return `<label class="btn primary">${esc(txt)}<input type="file" accept="image/*" capture="environment" class="hidden" onchange="photoPrise(this)"></label>`;
@@ -2772,8 +2785,8 @@ consent(){
     <h1>Commencer par une photo ?</h1>
     <div class="card"><div class="label">Avant la photo</div><p>${esc(CONSENT)}</p></div>
     <div class="spacer"></div>
-    <button class="btn primary" onclick="commencer(true)">J’accepte la photo</button>
-    <button class="btn ghost" onclick="commencer(false)">Continuer sans photo</button>`;
+    <button class="btn primary" onclick="choisirPhoto(true)">J’accepte la photo</button>
+    <button class="btn ghost" onclick="choisirPhoto(false)">Continuer sans photo</button>`;
 },
 
 profil(){
@@ -2795,7 +2808,6 @@ profil(){
 
 photo(){
   const z = S.answers.zone;
-  const seg = settings.zones.map(v => `<button class="opt ${z===v?'on':''}" onclick="repondre('zone','${v}')">${ZONES[v]}</button>`).join('');
   let body = '';
   if(S.aiBusy){
     body = `${scanHtml(z)}`;
@@ -2807,7 +2819,7 @@ photo(){
       const obs = a.observations || {};
       const rows = Object.entries(BESOINS[z]).filter(([k]) => !HORS_PHOTO.includes(k)).map(([k,l]) => `<div class="kv"><span>${esc(l)}</span><span style="display:flex;gap:10px;align-items:center"><span class="small">${niveauTxt(obs[k])}</span>${niveau(obs[k])}</span></div>`).join('');
       body = `${a.a_montrer ? `<div class="warn"><b>Un point à montrer, si vous le souhaitez</b><span>${esc(a.a_montrer_detail || 'Une zone a été repérée sur la photo.')} Votre pharmacien peut la regarder avec vous.</span></div>` : ''}
-        <div class="card"><div class="label">Ce que la photo suggère</div>${schema(z, obs)}${rows}${a.teint ? `<div class="kv"><span>Teint apparent</span><b>${esc(TEINTS[a.teint])}</b></div>` : ''}<p class="small">Vous confirmerez ou corrigerez dans les questions.</p></div>
+        <div class="card"><div class="label">Ce que la photo suggère</div>${schema(z, obs)}${rows}${a.teint ? `<div class="kv"><span>Teint apparent</span><b>${esc(TEINTS[a.teint])}</b></div>` : ''}<p class="small">Vous pourrez corriger à l’étape suivante.</p></div>
         <div class="ok">Photo supprimée.</div>`;
     }
   }else{
@@ -2818,8 +2830,7 @@ photo(){
   }
   return `
     <div class="progress">Photo · optionnelle</div>
-    <h1>Photo de la zone</h1>
-    <div class="seg">${seg}</div>
+    <h1>Photo du visage</h1>
     ${body}
     <p class="small">La photo n’est jamais enregistrée par l’appli : elle est envoyée à Claude pour l’analyse, puis effacée de la tablette.</p>
     <div class="spacer"></div>
@@ -2830,13 +2841,11 @@ photo(){
 
 toucher(){
   const z = S.answers.zone, t = S.touche || (S.touche = {obs:{}, montrer:false});
-  const seg = settings.zones.map(v => `<button class="opt ${z===v?'on':''}" onclick="repondre('zone','${v}')">${ZONES[v]}</button>`).join('');
   const choisis = Object.entries(BESOINS[z]).filter(([k]) => t.obs[k] >= 1).map(([k,l]) => `${esc(l)} : ${niveauTxt(t.obs[k]).toLowerCase()}`);
   return `
-    <div class="progress">Votre peau · optionnel</div>
+    <div class="progress">Votre visage · optionnel</div>
     <h1>Touchez ce qui vous gêne</h1>
     <p class="sub">Une fois : léger. Deux fois : marqué. Trois fois : effacer.</p>
-    ${settings.zones.length > 1 ? `<div class="seg">${seg}</div>` : ''}
     ${dessinTouche(z, t.obs)}
     <p class="small" id="choisis" aria-live="polite">${choisis.length ? choisis.join(' · ') : 'Rien de touché pour l’instant.'}</p>
     <div class="label">Votre teint</div>
@@ -2852,9 +2861,9 @@ toucher(){
 questions(){
   const qs = questions();
   if(S.q >= qs.length) S.q = qs.length - 1;
-  const q = qs[S.q], val = S.answers[q.id];
+  const q = qs[S.q], val = S.univers === 'peau' && q.id === 'zone' && !S.zoneOk ? undefined : S.answers[q.id];
   const on = v => q.multi ? liste(val).includes(v) : val === v;
-  const opts = q.o.map(([v,l]) => `<button class="opt ${on(v)?'on':''}" ${q.multi ? `role="checkbox" aria-checked="${on(v)}"` : ''} onclick="repondre('${q.id}','${v}')"><span>${esc(l)}</span>${S.suggest[q.id]===v ? '<span class="tag">' + (S.ai ? 'Suggéré par la photo' : 'Touché sur le dessin') + '</span>' : ''}${q.ordre && on(v) ? `<span class="tag">${liste(val).indexOf(v) + 1}</span>` : ''}</button>`).join('');
+  const opts = q.o.map(([v,l]) => `<button class="opt ${on(v)?'on':''}" ${q.multi ? `role="checkbox" aria-checked="${on(v)}"` : ''} onclick="repondre('${q.id}','${v}')"><span>${esc(l)}</span>${liste(S.suggest[q.id]).includes(v) && !(q.ordre && on(v)) ? '<span class="tag">' + (S.ai ? 'Suggéré par la photo' : 'Touché sur le dessin') + '</span>' : ''}${q.ordre && on(v) ? `<span class="tag">${liste(val).indexOf(v) + 1}</span>` : ''}</button>`).join('');
   const al = q.alerte && val ? q.alerte(val) : null;
   const last = S.q === qs.length - 1;
   return `
@@ -2906,7 +2915,7 @@ routines(){
       ${S.marquePref ? `<button class="ch" aria-label="Votre marque : ${esc(S.marquePref)}. Changer" onclick="go('marques')">${COEUR}<span>${esc(S.marquePref)}</span></button>`
         : S.marquePref === '' ? `<button class="ch" aria-label="Sélection de votre pharmacien. Changer de marque" onclick="go('marques')">${ETOILE}<span>Choix pharmacien</span></button>` : ''}
       ${NAT_ICI ? boutonNature() : ''}
-      ${S.univers === 'peau' && S.express ? `<button class="ch aff" aria-label="Affiner ma routine : teint, peau sensible, autre gêne, soleil" onclick="affinerRoutine()">${IC.reglage}<span>Affiner ma routine</span></button>` : ''}
+      ${S.univers === 'peau' && S.express ? `<button class="ch aff" aria-label="Affiner ma routine : teint, peau sensible, soleil" onclick="affinerRoutine()">${IC.reglage}<span>Affiner ma routine</span></button>` : ''}
     </div>`;
   const reponses = `<div class="card reponses noprint" id="rep-l" hidden>
       ${S.answers.direct === 'nutri' ? `<button onclick="nutriRetour(S.answers.public, liste(S.answers.besoins))"><span>Pour qui, et pour quoi ?</span><b>Changer</b></button>` : ''}${questions().map((q, k) => `<button onclick="modifierReponse(${k})"><span>${esc(q.t)}</span><b>${esc(liste(S.answers[q.id]).map(v => (q.o.find(o => o[0] === v) || ['', ''])[1]).join(', ') || '—')}</b></button>`).join('')}
@@ -3462,25 +3471,21 @@ function choisirProfil(k, v){
 function apresProfil(){
   const a = S.profil || {};
   if(!a.sexe || !a.age) return;
-  if(a.age !== 'mineur'){
-    if(settings.sansIA) return commencer(false, true);     // dessin à toucher à la place de la photo
-    if(settings.photo) return go('consent');
-  }
-  commencer(false);
+  commencer();
 }
-function commencer(photo, toucher){
-  if(photo && S.profil && S.profil.age === 'mineur') photo = false;     // jamais de photo pour un mineur
-  if(photo && settings.sansIA){ photo = false; toucher = true; }
-  S.usedPhoto = photo; S.touche = toucher ? {obs:{}, montrer:false} : null; S.ai = null; S.suggest = {}; S.q = 0; S.express = true; S.affine = null;
+function commencer(){
+  S.usedPhoto = false; S.touche = null; S.zoneOk = false; S.ai = null; S.suggest = {}; S.q = 0; S.express = true; S.affine = null;
   S.answers = {zone:settings.zones[0] || 'visage'};
   if(S.profil && S.profil.sexe) S.answers.sexe = S.profil.sexe;
   if(S.profil && S.profil.age) S.answers.age = S.profil.age;
   if(S.answers.sexe === 'homme') S.answers.grossesse = 'non';
-  if(S.preset){ Object.assign(S.answers, S.preset); S.preset = null; if(!photo) S.q = premiereQuestion(); }
-  go(photo ? 'photo' : toucher ? 'toucher' : 'questions');
+  const pre = S.preset; S.preset = null;
+  if(pre){ Object.assign(S.answers, pre); if(pre.besoin) poserGenes([pre.besoin].concat(liste(pre.besoin2).filter(x => x !== 'aucune' && x !== pre.besoin))); }
+  if(pre && pre.zone){ S.zoneOk = true; S.q = premiereQuestion(); return go('questions'); }     // sujet déjà précis (recherche) : ni zone ni dessin
+  settings.zones.length < 2 ? apresZone() : go('questions');
 }
 const premiereQuestion = () => { const i = questions().findIndex(q => S.answers[q.id] === undefined); return i < 0 ? 0 : i; };
-function versQuestions(){ S.q = 0; go('questions'); }
+function versQuestions(){ S.q = rangQuestion('genes'); go('questions'); }
 function nouveau(){ enregistrer(); reset(); go('accueil'); }
 function toast(msg){
   const t = document.createElement('div');
@@ -5177,7 +5182,7 @@ function associesDe(p){
     const g = S; S = Object.assign({}, S, {univers:'peau', alt:{}, nbChoix:{}, force:{}, collecte:null, marquePref:marqueAffichee(p)});
     try{
       const z = p.zones.includes('visage') ? 'visage' : p.zones[0], b = (p.besoins || []).find(x => BESOINS[z][x]) || Object.keys(BESOINS[z])[0];
-      S.answers = {zone:z, peau:z === 'visage' ? ((p.types_peau || []).find(x => x !== 'toutes') || 'normale') : undefined, sensible:'oui', besoin:b, besoin2:'aucune', spf:'non', grossesse:'non', traitement:'oui', sexe:estHomme(p) ? 'homme' : 'nsp'};
+      S.answers = {zone:z, peau:z === 'visage' ? ((p.types_peau || []).find(x => x !== 'toutes') || 'normale') : undefined, sensible:'oui', besoin:b, besoin2:'aucune', genes:[b], spf:'non', grossesse:'non', traitement:'oui', sexe:estHomme(p) ? 'homme' : 'nsp'};
       const r = calculer(); r.essentiel.concat(r.plus).forEach(x => { if(x.p && bon(x.p)) ajoute(x.p, 'Complète la routine'); });
     }catch(e){} finally{ S = g; }
   }
@@ -6144,14 +6149,14 @@ const ECRANS_RETOUR = ['produit', 'profil', 'consent', 'photo', 'toucher', 'ques
 function libRetour(){
   if(S.screen === 'recherche' && S.rub) return RUBRIQUES[S.rub];
   if(S.screen === 'rubrique' && S.rub === 'animaux' && (S.animal || {}).espece) return 'Retour';
-  return ['profil', 'rubrique', 'recherche'].includes(S.screen) || (S.screen === 'produit' && (!S.vuDe || S.vuDe === 'accueil')) || (S.screen === 'questions' && S.q === 0 && S.univers !== 'peau' && !S.usedPhoto && S.answers.direct !== 'nutri') ? 'Accueil' : 'Retour';
+  return ['profil', 'rubrique', 'recherche'].includes(S.screen) || (S.screen === 'produit' && (!S.vuDe || S.vuDe === 'accueil')) || (S.screen === 'questions' && S.q === 0 && S.univers !== 'peau' && S.answers.direct !== 'nutri') ? 'Accueil' : 'Retour';
 }
 function retourPatient(){
   switch(S.screen){
     case 'produit': if(S.vuDe && S.vuDe !== 'accueil') return go(S.vuDe); break;
-    case 'consent': return go('profil');
+    case 'consent': return avantZone();
     case 'photo': return go('consent');
-    case 'toucher': return go('profil');
+    case 'toucher': return avantZone();
     case 'questions': return precedent();
     case 'marques': return go('routines');
     case 'routines': S.q = Math.max(0, questions().length - 1); return go('questions');
@@ -6364,7 +6369,7 @@ VIEWS.recherche = function(){
 /* « Stress, sommeil · Adulte · Traitement : antidépresseur » : la demande du questionnaire en une ligne. */
 function resumeReponses(){
   const a = S.answers, qs = questions(), lib = id => { const q = qs.find(x => x.id === id); return q ? liste(a[id]).filter(v => !['aucun', 'aucune', 'non', 'nsp'].includes(v)).map(v => (q.o.find(o => o[0] === v) || ['', ''])[1]).filter(Boolean) : []; };
-  const b = (S.univers === 'complements' ? liste(a.besoins).map(v => UNIVERS.complements.besoins[v]).filter(Boolean) : lib('besoins')).concat(lib('besoin'), lib('besoin2')), l = [b.join(', ') || UNIVERS[S.univers].label].concat(lib('zone'), lib('public'));
+  const b = (S.univers === 'complements' ? liste(a.besoins).map(v => UNIVERS.complements.besoins[v]).filter(Boolean) : S.univers === 'peau' ? prioritesTexte() : lib('besoins').concat(lib('besoin'), lib('besoin2'))), l = [b.join(', ') || UNIVERS[S.univers].label].concat(lib('zone'), lib('public'));
   if(a.grossesse === 'oui') l.push('enceinte ou allaitante');
   const m = lib('medicaments'); if(m.length) l.push('prend : ' + m.join(', ').toLowerCase());
   if(liste(a.medicaments).includes('nsp') || a.traitement === 'nsp') l.push('traitement à préciser');
