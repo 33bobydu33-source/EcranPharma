@@ -458,6 +458,8 @@ details.card:not([open]){gap:0}
 .vt-marque{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:10px;font:700 18px/1.2 'DM Sans',sans-serif;color:#B59E87;text-align:center}
 .vt-photo .vt-img{position:relative;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
 .vt-photo .vt-img:not(.att){background-color:#fff}
+:where(.btn)>svg:where(.ic){width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.codejour{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:12px}.codejour b{font-size:24px;letter-spacing:4px;font-variant-numeric:tabular-nums}
 .vt-photo .planche.vt-img{flex:none;width:130px;height:130px}
 .vt-txt{flex:1;display:flex;flex-direction:column;gap:5px;padding:8px 10px 0}
 .vt-nom{font-size:16px;font-weight:700;line-height:1.25}
@@ -1476,12 +1478,34 @@ const PLANCHE_N = 3, CASE_PX = 220;
 const idFichier = v => String(v || '').split('#')[0];
 const photoSrc = p => p && p.photo ? '/_blob/' + idFichier(p.photo) : '';
 const PHOTO_VUE = new Set();     // photos déjà chargées : affichées sans passer par l'icône d'attente
-const imgProd = (p, cls) => { const u = photoSrc(p); if(!u) return ''; cls = cls || 'pimg';
+const imgProd = (p, cls) => { if(WEB) return imgTel(p, cls || 'pimg'); const u = photoSrc(p); if(!u) return ''; cls = cls || 'pimg';
   const att = PHOTO_VUE.has(u) ? '' : ' att', m = /#(\d+)\/(\d+)$/.exec(p.photo);
   const img = (c, style) => `<img class="${c}"${style} src="${esc(u)}" alt="" decoding="async"${/gal-img|\blz\b/.test(cls) ? ' loading="lazy"' : ''} onload="photoOk(this)" onerror="photoKo(this)">`;
   if(!m) return img(cls + att, '');
   const i = +m[1], n = +m[2];          // la planche est agrandie n fois et décalée pour ne montrer que sa case
   return `<span class="${cls} planche${att}">${img(att.trim(), ` style="width:${n * 100}%;height:${n * 100}%;left:${-(i % n) * 100}%;top:${-Math.floor(i / n) * 100}%"`)}</span>`; };
+/* Version téléphone : chaque photo est lue dans Firebase quand elle arrive à l'écran, puis gardée sur le téléphone. */
+const TEL_VUES = new Map(), CLE_PHOTO = /^[a-z0-9]{8,40}$/i;
+const imgTel = (p, cls) => { const k = p && p.ph; if(typeof k !== 'string' || !CLE_PHOTO.test(k) || TEL_VUES.get(k) === '') return '';
+  const u = TEL_VUES.get(k); return `<img class="${cls}${u ? '' : ' att'}" data-ph="${k}" alt=""${u ? ` src="${u}"` : ''}>`; };
+async function photoTel(k){
+  if(TEL_VUES.has(k)) return TEL_VUES.get(k);
+  const u = WEB.base.replace(/\/+$/, '') + '/conseil/photos/' + k + '.json';
+  let c = null, d = null; try{ c = await caches.open('cc_photos'); const r = await c.match(u); if(r) d = await r.json(); }catch(e){}
+  if(!d){ d = await lireJson(u); if(d && c) try{ await c.put(u, new Response(JSON.stringify(d))); }catch(e){} }
+  const v = typeof d === 'string' && /^[A-Za-z0-9+/]+=*$/.test(d) ? 'data:image/jpeg;base64,' + d : '';
+  TEL_VUES.set(k, v); return v;
+}
+if(WEB){
+  const vus = new IntersectionObserver(l => l.forEach(async x => {
+    if(!x.isIntersecting) return;
+    const im = x.target; vus.unobserve(im);
+    let v = ''; try{ v = await photoTel(im.dataset.ph); }catch(e){}
+    if(v){ im.src = v; im.classList.remove('att'); } else im.remove();
+  }), {rootMargin:'300px'});
+  new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if(n.nodeType === 1) (n.matches('img[data-ph]') ? [n] : n.querySelectorAll('img[data-ph]')).forEach(i => { if(!i.src) vus.observe(i); }); })))
+    .observe(document.documentElement, {childList:true, subtree:true});
+}
 const cadre = im => im.parentElement && im.parentElement.classList.contains('planche') ? im.parentElement : null;
 function photoOk(im){ PHOTO_VUE.add((im.getAttribute('src') || '').split('?')[0]); im.classList.remove('att'); const c = cadre(im); if(c) c.classList.remove('att'); }
 // Adresse légèrement différente une fois sur deux : sinon le navigateur se rattache à la demande restée bloquée.
@@ -1491,7 +1515,7 @@ function photoKo(im){ im._n = (im._n || 0) + 1; im._t = 0; im._ko = true;
   if(im._n > 3){ (cadre(im) || im).remove(); return; }
   setTimeout(() => { im._ko = false; photoRelance(im); }, 1200 * im._n); }
 /* Sur iPhone, une photo peut rester en attente sans jamais signaler d'erreur : carré blanc. On la redemande au bout de 4, 8 puis 15 secondes. */
-setInterval(() => { document.querySelectorAll('img.att').forEach(im => {
+if(!WEB) setInterval(() => { document.querySelectorAll('img.att').forEach(im => {
   if(im._ko) return;
   if(im.complete && im.naturalWidth){ photoOk(im); return; }
   const r = im.getBoundingClientRect(); if(!r.width || r.bottom < 0 || r.top > innerHeight) return;
@@ -3110,6 +3134,7 @@ pro(){
   return `
     <h1>Espace pro</h1>
     ${BASE ? `<button class="btn primary noprint" onclick="codeOuvrir()">${ICO_CODE}Code patient</button>` : ''}
+    <div class="codejour"><span>Code du jour pour les téléphones</span><b>${codeDuJour(jourParis())}</b></div>
     <label class="field"><input type="text" placeholder="Symptôme, médicament, produit…" aria-label="Conseil rapide" autocomplete="off" oninput="proRapide(this.value)"></label>
     ${settings.sansIA ? '' : `<label class="btn ghost noprint">${CAM_SVG}Scanner une ordonnance<input type="file" accept="image/*" capture="environment" class="hidden" onchange="scancScan(this)" ${DISPO.ia ? '' : 'disabled'}></label>`}
     <div class="menu">${ligneMenu('ordo', 'Conseil ordonnance', 'Médicament ou motif : produits associés à proposer', "nav('ordo')")}${ligneMenu('fiches', 'Fiche de prise', 'Quoi prendre et quand, à imprimer ou envoyer', "nav('prise')")}${ligneMenu('prio', 'Mise en avant', nbM + nbP ? `${nbM} marque${nbM > 1 ? 's' : ''} · ${nbP} produit${nbP > 1 ? 's' : ''} en avant` : 'Choisir les marques et produits à pousser', "nav('labos')")}</div>
@@ -6994,6 +7019,61 @@ const MARQUE_PUB = '[CONSEIL-PUBLICATION]';
 const CHAMPS_PUBLICS = ['ean', 'nom', 'nomPatient', 'marque', 'labo', 'gamme', 'forme', 'prix', 'univers', 'etape', 'besoins', 'types_peau',
   'zones', 'precautions', 'conseil', 'teints', 'modeEmploi', 'allegations', 'produitAssocie', 'prise', 'coeur', 'nature'];
 const REGLAGES_PUBLICS = ['pharmacie', 'zones', 'gammesPrio', 'moisPeremption', 'univers', 'labosPrio', 'produitsPrio', 'prioTop', 'masques'];
+/* Photos : envoyées à part, par paquets, et seulement celles que les téléphones n'ont pas encore. */
+const MARQUE_PHOTOS = '[CONSEIL-PHOTOS]', PAQUET_PHOTOS = 600000;
+const clePhoto = p => { const m = /^([a-z0-9]{16,})(?:#(\d+)\/\d+)?$/i.exec(p.photo || ''); return m ? m[1].slice(0, 24) + (m[2] === undefined ? '' : 'c' + m[2]) : ''; };
+async function imageFichier(id){
+  const u = '/_blob/' + id;
+  try{ const r = await fetch(u); if(r.ok) return await createImageBitmap(await r.blob()); }catch(e){}
+  return new Promise((ok, ko) => { const im = new Image(), t = setTimeout(() => ko(new Error('délai')), 20000);
+    im.onload = () => { clearTimeout(t); ok(im); }; im.onerror = () => { clearTimeout(t); ko(new Error('photo')); }; im.src = u; });
+}
+function photoB64(im, val){
+  const m = /#(\d+)\/(\d+)$/.exec(val), n = m ? +m[2] : 1, i = m ? +m[1] : 0;
+  const W = (im.naturalWidth || im.width) / n, H = (im.naturalHeight || im.height) / n, k = Math.min(1, 220 / Math.max(W, H));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(im, (i % n) * W, Math.floor(i / n) * H, W, H, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.75).split(',')[1];
+}
+async function photosPubliees(){
+  try{ if(BASE){ const d = await BASE.doc('config/photosPub').get(); return new Set(d.exists ? d.data().l || [] : []); } }catch(e){}
+  return new Set(LS.get('cp_photos_pub', []));
+}
+async function publierPhotos(tout){
+  const voulues = new Map();                                       // clé → photo
+  for(const p of produits) if(p.stock > 0 && p.valide && !p.ignore && !String(p.ean).startsWith('34009') && clePhoto(p)) voulues.set(clePhoto(p), p.photo);
+  const faites = tout ? new Set() : await photosPubliees();
+  for(const k of [...faites]) if(!voulues.has(k)) faites.delete(k);
+  const noter = async () => { const l = [...faites]; if(BASE) await BASE.doc('config/photosPub').set({l}); else LS.set('cp_photos_pub', l); };
+  const fichiers = new Map();
+  for(const [k, v] of voulues) if(!faites.has(k)){ const id = idFichier(v); if(!fichiers.has(id)) fichiers.set(id, []); fichiers.get(id).push([k, v]); }
+  const total = [...fichiers.values()].reduce((s, l) => s + l.length, 0), file = [...fichiers];
+  let lot = {}, taille = 0, envoyees = 0, illisibles = 0, chaine = Promise.resolve(), panne = null;
+  const dire = () => { S.pubPhotos = `Photos : ${envoyees} sur ${total} déposées. Laissez l’appli ouverte.`; if(S.screen === 'produits') render(); };
+  const deposer = async photos => {
+    const n = Object.keys(photos).length; if(!n || panne) return;
+    const {b64, gz} = await compresserB64(JSON.stringify({format:1, photos}));
+    const envoi = () => gmail('create_draft', {subject:MARQUE_PHOTOS + ' ' + n + ' photos',
+      body:'Photos du conseil pour les téléphones des patients. Laissez ce brouillon : le script les met en ligne puis le supprime.',
+      attachments:[{filename:'conseil-photos.json' + (gz ? '.gz' : ''), mimeType:gz ? 'application/gzip' : 'application/json', content:b64}]});
+    try{ try{ await envoi(); }catch(e){ await new Promise(r => setTimeout(r, 4000)); await envoi(); }
+      Object.keys(photos).forEach(k => faites.add(k)); envoyees += n; await noter(); dire(); }
+    catch(e){ panne = panne || e; }
+  };
+  const vider = () => { const l = lot; lot = {}; taille = 0; chaine = chaine.then(() => deposer(l)); return chaine; };
+  const ouvrier = async () => { while(file.length && !panne){
+    const [id, l] = file.shift();
+    try{ const im = await imageFichier(id); for(const [k, v] of l){ const b = photoB64(im, v); lot[k] = b; taille += b.length; } if(im.close) im.close(); }
+    catch(e){ illisibles += l.length; }
+    if(taille > PAQUET_PHOTOS) await vider();
+  } };
+  if(total){ dire(); await Promise.all([ouvrier(), ouvrier(), ouvrier(), ouvrier()]); await vider(); }
+  await noter();
+  S.pubPhotos = '';
+  if(panne) throw new Error(`${envoyees} photos sur ${total} déposées, puis arrêt : ${panne.message} Touchez à nouveau « Publier » pour continuer.`);
+  return {envoyees, illisibles};
+}
 function basePublique(){
   const l = [];
   for(const p of produits){
@@ -7002,6 +7082,7 @@ function basePublique(){
     for(const k of CHAMPS_PUBLICS) if(![undefined, null, '', false].includes(p[k])) q[k] = p[k];
     for(const k of ['besoins', 'types_peau', 'zones', 'precautions']) if(!q[k]) q[k] = [];
     for(const k of ['nom', 'marque', 'gamme', 'etape', 'conseil']) if(!q[k]) q[k] = '';
+    if(clePhoto(p)) q.ph = clePhoto(p);
     Object.assign(q, {stock:1, peremption:'', valide:true});          // ni quantités ni dates
     l.push(q);
   }
@@ -7017,7 +7098,7 @@ async function compresserB64(texte){
   let s = ''; for(let i = 0; i < octets.length; i += 32768) s += String.fromCharCode.apply(null, octets.subarray(i, i + 32768));
   return {b64:btoa(s), gz};
 }
-async function publierBase(){
+async function publierBase(tout){
   if(S.publication) return;
   const base = basePublique(), n = base.produits.length, avant = (meta.publie || {}).n || 0;
   if(!n){ avertir('Rien à publier : il faut des produits en stock avec une fiche validée.'); return; }
@@ -7030,20 +7111,23 @@ async function publierBase(){
       attachments:[{filename:'conseil-publication.json' + (gz ? '.gz' : ''), mimeType:gz ? 'application/gzip' : 'application/json', content:b64}]});
     meta.publie = {le:base.cree, n};
     if(BASE) ecrire('config/meta', meta); else LS.set('cp_meta', meta);
-    S.pubMsg = `${n} produits déposés. Les téléphones les auront dans 5 minutes environ.`;
+    S.pubMsg = `${n} produits déposés.`;
+    const f = await publierPhotos(tout === true);
+    S.pubMsg = `${n} produits${f.envoyees ? ` et ${f.envoyees} photo${f.envoyees > 1 ? 's' : ''}` : ''} déposés. Les téléphones les auront dans 5 à 10 minutes.${f.illisibles ? ` ${f.illisibles} photo${f.illisibles > 1 ? 's' : ''} illisible${f.illisibles > 1 ? 's' : ''}, à republier.` : ''}`;
   }catch(e){ S.pubErreur = e.message; }
-  S.publication = false; render();
+  S.publication = false; S.pubPhotos = ''; render();
 }
 function cartePublication(){
   const d = meta.publie;
   return `<div class="card">
       <div class="label">Téléphones des patients</div>
-      <p class="small">À refaire après un import ou des fiches modifiées. Partent seulement les produits en stock avec une fiche validée : ni quantités, ni médicaments, ni code PIN.</p>
+      <p class="small">À refaire après un import ou des fiches modifiées. Partent seulement les produits en stock avec une fiche validée et leurs photos : ni quantités, ni médicaments, ni code PIN.</p>
       ${DISPO.mail ? `<button class="btn primary" onclick="publierBase()"${S.publication ? ' disabled' : ''}>${S.publication ? 'Publication…' : 'Publier sur les téléphones'}</button>`
         : '<p class="small">Disponible quand l’appli est ouverte dans Claude avec Gmail connecté.</p>'}
+      ${S.pubPhotos ? `<p class="small" role="status">${esc(S.pubPhotos)}</p>` : ''}
       ${S.pubMsg ? `<div class="ok" role="status">${esc(S.pubMsg)}</div>` : ''}
       ${S.pubErreur ? `<div class="warn" role="alert"><span>${esc(S.pubErreur)}</span></div>` : ''}
-      ${d && d.le ? `<p class="small">Dernière publication : ${esc(new Date(d.le).toLocaleString('fr-FR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}))}, ${d.n} produits.</p>` : ''}
+      ${d && d.le ? `<p class="small">Dernière publication : ${esc(new Date(d.le).toLocaleString('fr-FR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}))}, ${d.n} produits.</p>${DISPO.mail && !S.publication ? '<button class="btn ghost" onclick="publierBase(true)">Renvoyer toutes les photos</button>' : ''}` : ''}
     </div>`;
 }
 function exporterCsv(){
@@ -7177,6 +7261,7 @@ function rendreLevres(){
 }
 
 /* ---------- version téléphone : code du jour affiché dans la pharmacie, puis le même conseil qu'à la tablette ---------- */
+const SEL_JOUR = WEB ? WEB.sel : 'a43b69f6a1ca5e3d';
 function jourParis(){
   const p = {};
   new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Paris', year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(new Date()).forEach(x => p[x.type] = x.value);
@@ -7185,7 +7270,7 @@ function jourParis(){
 /* Même calcul que sur la TV (projet EcranPharma, player.html) : les deux doivent rester identiques. */
 function codeDuJour(jour){
   let h = 2166136261;
-  for(const c of WEB.sel + jour){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  for(const c of SEL_JOUR + jour){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
   return String(h % 10000).padStart(4, '0');
 }
 let porteOuverte = '';
