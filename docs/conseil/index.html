@@ -459,6 +459,7 @@ details.card:not([open]){gap:0}
 .vt-photo .vt-img{position:relative;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
 .vt-photo .vt-img:not(.att){background-color:#fff}
 :where(.btn)>svg:where(.ic){width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.qr-jour{font-size:44px;font-weight:700;letter-spacing:8px;line-height:1.1;color:var(--acc);font-variant-numeric:tabular-nums}.codejour .btn{width:auto;margin:0;padding:8px 12px;min-height:44px;font-size:14px}.codejour span{flex:1}
 .codejour{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:12px}.codejour b{font-size:24px;letter-spacing:4px;font-variant-numeric:tabular-nums}
 .vt-photo .planche.vt-img{flex:none;width:130px;height:130px}
 .vt-txt{flex:1;display:flex;flex-direction:column;gap:5px;padding:8px 10px 0}
@@ -2092,8 +2093,9 @@ function moisAvant(iso){
   return (d - new Date()) / (1000*3600*24*30.44);
 }
 function moisAn(iso){ if(!iso) return ''; const [y,m] = iso.split('-'); return m + '/' + y; }
-const prixP = p => Number(p.prix) > 0 ? prix(p.prix) : 'Prix en rayon';      // jamais « 0,00 € » pour un produit sans prix
-function prix(n){ return (Number(n)||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}); }
+/* Version téléphone : aucun prix affiché ni publié (la base dit seulement si le produit a un prix, pour le classement). */
+const prixP = p => WEB ? '' : Number(p.prix) > 0 ? prix(p.prix) : 'Prix en rayon';      // jamais « 0,00 € » pour un produit sans prix
+function prix(n){ return WEB ? '' : (Number(n)||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}); }
 function go(screen){ S.screen = screen; render(); window.scrollTo(0,0); }
 
 /* ---------- identité visuelle : logo, icônes, silhouettes ---------- */
@@ -2937,9 +2939,9 @@ routines(){
     ${reponses}
     ${alertes}
     ${S.univers !== 'complements' && groupes.length ? `<div class="gamme-ok">${groupes.map(g => `<b>${esc(g[0].p.gamme)}</b> (${esc(marqueAffichee(g[0].p))}) : ${g.length} produits de la même gamme, pensés pour s’utiliser ensemble`).join('<br>')}</div>` : ''}
-    <h2>${['peau', 'cheveux'].includes(S.univers) ? 'Routine essentielle' : S.univers === 'complements' ? (r.essentiel.length > 1 ? 'Vos compléments' : 'Votre complément') : 'L’essentiel'} ${tot(r.essentiel) > 0 ? `<span class="small">· ${prix(tot(r.essentiel))}</span>` : ''}</h2>
+    <h2>${['peau', 'cheveux'].includes(S.univers) ? 'Routine essentielle' : S.univers === 'complements' ? (r.essentiel.length > 1 ? 'Vos compléments' : 'Votre complément') : 'L’essentiel'} ${!WEB && tot(r.essentiel) > 0 ? `<span class="small">· ${prix(tot(r.essentiel))}</span>` : ''}</h2>
     <div class="deux">${r.essentiel.map(x => carte(x)).join('')}</div>
-    ${plusOk ? `<h2>${['peau', 'cheveux'].includes(S.univers) ? 'Pour une routine complète, en plus' : 'En complément'} <span class="small">· ${prix(tot(r.plus))}</span></h2><div class="deux">${r.plus.filter(x => x.p || x.combine || S.univers === 'complements').map(x => carte(x)).join('')}</div>` : ''}
+    ${plusOk ? `<h2>${['peau', 'cheveux'].includes(S.univers) ? 'Pour une routine complète, en plus' : 'En complément'}${WEB ? '' : ` <span class="small">· ${prix(tot(r.plus))}</span>`}</h2><div class="deux">${r.plus.filter(x => x.p || x.combine || S.univers === 'complements').map(x => carte(x)).join('')}</div>` : ''}
     ${recapHtml(r)}
     <p class="small">Conseil officinal, ce n’est pas un diagnostic.</p>
     <div class="spacer"></div>
@@ -3143,7 +3145,7 @@ pro(){
   return `
     <h1>Espace pro</h1>
     ${BASE ? `<button class="btn primary noprint" onclick="codeOuvrir()">${ICO_CODE}Code patient</button>` : ''}
-    <div class="codejour"><span>Code du jour pour les téléphones</span><b>${codeDuJour(jourParis())}</b></div>
+    <div class="codejour"><span>Code du jour pour les téléphones</span><b>${codeDuJour(jourParis())}</b><button class="btn ghost" onclick="afficherQR()">Afficher le QR</button></div>
     <label class="field"><input type="text" placeholder="Symptôme, médicament, produit…" aria-label="Conseil rapide" autocomplete="off" oninput="proRapide(this.value)"></label>
     ${settings.sansIA ? '' : `<label class="btn ghost noprint">${CAM_SVG}Scanner une ordonnance<input type="file" accept="image/*" capture="environment" class="hidden" onchange="scancScan(this)" ${DISPO.ia ? '' : 'disabled'}></label>`}
     <div class="menu">${ligneMenu('ordo', 'Conseil ordonnance', 'Médicament ou motif : produits associés à proposer', "nav('ordo')")}${ligneMenu('fiches', 'Fiche de prise', 'Quoi prendre et quand, à imprimer ou envoyer', "nav('prise')")}${ligneMenu('prio', 'Mise en avant', nbM + nbP ? `${nbM} marque${nbM > 1 ? 's' : ''} · ${nbP} produit${nbP > 1 ? 's' : ''} en avant` : 'Choisir les marques et produits à pousser', "nav('labos')")}</div>
@@ -3540,6 +3542,15 @@ function montrerCode(c){
 }
 /* Version téléphone : pas de base partagée, donc pas de code à 4 chiffres. Le QR porte les codes-barres ;
    la douchette du comptoir le lit dans « Code patient ». Lettres et chiffres seulement : C, V, X, Y sont à la même place en AZERTY et QWERTY. */
+/* Le même QR que sur la TV : adresse de la version téléphone, avec le code du jour. */
+const QR_TEL = '<svg viewBox="-3 -3 39 39" shape-rendering="crispEdges" role="img" aria-label="QR du conseil sur téléphone"><path fill="#fff" d="M-3-3h39v39h-39z"/><path d="M0 0h7v1h-7zM8 0h3v1h-3zM13 0h1v1h-1zM16 0h1v1h-1zM19 0h5v1h-5zM26 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM10 1h1v1h-1zM13 1h1v1h-1zM17 1h2v1h-2zM21 1h1v1h-1zM23 1h1v1h-1zM26 1h1v1h-1zM32 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM9 2h2v1h-2zM12 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM22 2h2v1h-2zM26 2h1v1h-1zM28 2h3v1h-3zM32 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM10 3h2v1h-2zM14 3h4v1h-4zM19 3h1v1h-1zM22 3h1v1h-1zM26 3h1v1h-1zM28 3h3v1h-3zM32 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h3v1h-3zM13 4h2v1h-2zM17 4h1v1h-1zM19 4h1v1h-1zM21 4h1v1h-1zM24 4h1v1h-1zM26 4h1v1h-1zM28 4h3v1h-3zM32 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM12 5h2v1h-2zM18 5h3v1h-3zM22 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM24 6h1v1h-1zM26 6h7v1h-7zM8 7h1v1h-1zM10 7h1v1h-1zM14 7h1v1h-1zM17 7h4v1h-4zM22 7h2v1h-2zM0 8h1v1h-1zM2 8h2v1h-2zM5 8h3v1h-3zM9 8h2v1h-2zM14 8h1v1h-1zM17 8h3v1h-3zM21 8h1v1h-1zM26 8h1v1h-1zM29 8h1v1h-1zM31 8h2v1h-2zM0 9h1v1h-1zM5 9h1v1h-1zM8 9h3v1h-3zM14 9h1v1h-1zM16 9h2v1h-2zM19 9h2v1h-2zM23 9h1v1h-1zM26 9h2v1h-2zM29 9h2v1h-2zM32 9h1v1h-1zM1 10h1v1h-1zM3 10h1v1h-1zM5 10h5v1h-5zM11 10h2v1h-2zM14 10h1v1h-1zM16 10h2v1h-2zM22 10h3v1h-3zM26 10h4v1h-4zM31 10h2v1h-2zM2 11h1v1h-1zM4 11h2v1h-2zM8 11h2v1h-2zM11 11h4v1h-4zM16 11h1v1h-1zM18 11h1v1h-1zM23 11h5v1h-5zM29 11h1v1h-1zM31 11h2v1h-2zM0 12h1v1h-1zM3 12h1v1h-1zM5 12h2v1h-2zM8 12h2v1h-2zM11 12h1v1h-1zM17 12h1v1h-1zM20 12h1v1h-1zM22 12h4v1h-4zM28 12h2v1h-2zM31 12h2v1h-2zM0 13h2v1h-2zM4 13h2v1h-2zM10 13h2v1h-2zM13 13h1v1h-1zM16 13h2v1h-2zM19 13h1v1h-1zM24 13h1v1h-1zM27 13h1v1h-1zM29 13h3v1h-3zM2 14h1v1h-1zM5 14h3v1h-3zM14 14h4v1h-4zM19 14h1v1h-1zM26 14h2v1h-2zM29 14h1v1h-1zM3 15h1v1h-1zM11 15h2v1h-2zM14 15h1v1h-1zM16 15h1v1h-1zM18 15h4v1h-4zM24 15h4v1h-4zM29 15h2v1h-2zM0 16h7v1h-7zM8 16h2v1h-2zM11 16h2v1h-2zM15 16h1v1h-1zM18 16h2v1h-2zM21 16h2v1h-2zM26 16h1v1h-1zM28 16h3v1h-3zM0 17h1v1h-1zM5 17h1v1h-1zM9 17h1v1h-1zM13 17h3v1h-3zM17 17h1v1h-1zM20 17h1v1h-1zM23 17h2v1h-2zM26 17h1v1h-1zM28 17h2v1h-2zM31 17h2v1h-2zM1 18h1v1h-1zM5 18h7v1h-7zM13 18h4v1h-4zM20 18h2v1h-2zM24 18h1v1h-1zM27 18h2v1h-2zM30 18h1v1h-1zM0 19h1v1h-1zM2 19h3v1h-3zM9 19h2v1h-2zM13 19h5v1h-5zM22 19h1v1h-1zM25 19h2v1h-2zM28 19h1v1h-1zM4 20h3v1h-3zM9 20h1v1h-1zM11 20h4v1h-4zM17 20h1v1h-1zM21 20h2v1h-2zM29 20h3v1h-3zM0 21h1v1h-1zM2 21h2v1h-2zM8 21h1v1h-1zM12 21h4v1h-4zM18 21h4v1h-4zM23 21h1v1h-1zM26 21h1v1h-1zM29 21h1v1h-1zM32 21h1v1h-1zM2 22h3v1h-3zM6 22h3v1h-3zM11 22h3v1h-3zM16 22h1v1h-1zM22 22h2v1h-2zM26 22h2v1h-2zM30 22h3v1h-3zM1 23h5v1h-5zM9 23h2v1h-2zM13 23h1v1h-1zM16 23h1v1h-1zM18 23h1v1h-1zM20 23h1v1h-1zM26 23h3v1h-3zM31 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM5 24h3v1h-3zM10 24h2v1h-2zM14 24h2v1h-2zM17 24h1v1h-1zM19 24h1v1h-1zM24 24h5v1h-5zM32 24h1v1h-1zM8 25h1v1h-1zM11 25h6v1h-6zM19 25h6v1h-6zM28 25h2v1h-2zM0 26h7v1h-7zM8 26h3v1h-3zM12 26h1v1h-1zM14 26h1v1h-1zM16 26h6v1h-6zM23 26h2v1h-2zM26 26h1v1h-1zM28 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM8 27h3v1h-3zM16 27h1v1h-1zM19 27h1v1h-1zM21 27h4v1h-4zM28 27h4v1h-4zM0 28h1v1h-1zM2 28h3v1h-3zM6 28h1v1h-1zM10 28h1v1h-1zM13 28h3v1h-3zM17 28h1v1h-1zM20 28h9v1h-9zM30 28h3v1h-3zM0 29h1v1h-1zM2 29h3v1h-3zM6 29h1v1h-1zM8 29h1v1h-1zM12 29h1v1h-1zM20 29h1v1h-1zM22 29h4v1h-4zM27 29h1v1h-1zM29 29h2v1h-2zM32 29h1v1h-1zM0 30h1v1h-1zM2 30h3v1h-3zM6 30h1v1h-1zM8 30h4v1h-4zM13 30h2v1h-2zM20 30h1v1h-1zM24 30h4v1h-4zM29 30h1v1h-1zM0 31h1v1h-1zM6 31h1v1h-1zM10 31h2v1h-2zM14 31h7v1h-7zM22 31h1v1h-1zM25 31h1v1h-1zM27 31h2v1h-2zM32 31h1v1h-1zM0 32h7v1h-7zM8 32h1v1h-1zM11 32h1v1h-1zM13 32h5v1h-5zM19 32h5v1h-5zM25 32h2v1h-2zM28 32h1v1h-1z"/></svg>';
+function afficherQR(){
+  const f = document.createElement('div'); f.className = 'boite-fond';
+  f.innerHTML = `<div class="boite qr-boite" role="dialog" aria-modal="true" aria-labelledby="qrP"><h2 id="qrP">Le conseil sur votre téléphone</h2><p>Scannez, puis tapez le code du jour</p><div class="qr-code">${QR_TEL}</div><div class="qr-jour">${codeDuJour(jourParis())}</div><button class="btn primary">Fermer</button></div>`;
+  f.querySelector('button').onclick = () => f.remove();
+  f.onclick = e => { if(e.target === f) f.remove(); };
+  document.body.appendChild(f); f.querySelector('button').focus();
+}
 function montrerQR(){
   const r = S.screen === 'routines' ? calculer() : null;
   const uniq = t => [...new Map(t.filter(x => x && x.p && /^\d{7,14}$/.test(x.p.ean)).map(x => [x.p.ean, x.p])).values()].slice(0, 20);
@@ -5800,7 +5811,7 @@ function ordoResHtml(){
   // Le total ne compte que le produit principal de chaque sujet.
   const princ = res.filter(x => !motifVide(x, O)).map(x => { const l = x.regles.filter(y => !(y.r.facultatif && !y.l.length && !y.r.sinon)); if(!l.length) return null; const y = l[reglePrincipale(l)]; return y.l[ordoRang(y, O)]; }).filter(Boolean);
   const total = princ.reduce((t, p) => t + (Number(p.prix) || 0), 0), nbProduits = princ.length;
-  return `${vig}${nbProduits ? `<div class="panier"><b>${nbProduits} ${nbProduits > 1 ? 'produits principaux' : 'produit principal'}</b> · <b>${prix(total)}</b></div>` : ''}
+  return `${vig}${nbProduits ? `<div class="panier"><b>${nbProduits} ${nbProduits > 1 ? 'produits principaux' : 'produit principal'}</b>${WEB ? '' : ` · <b>${prix(total)}</b>`}</div>` : ''}
     ${res.map(x => (ap.includes(x.id) ? `<div class="row noprint" style="justify-content:space-between;align-items:center;gap:8px"><span class="small"><b>Aperçu</b> pour « ${esc(O.q)} »</span>${estNomMed(O.q, ordoTrouver(O.q)) ? '<span class="small">Entrée pour ajouter le médicament</span>' : `<button class="pill" onclick="ordoMotif('${x.id}',true)">Garder ce sujet</button>`}</div>` : '') + ordoBloc(x, O)).join('')}
     ${fin}`;
 }
@@ -6113,7 +6124,7 @@ function resumeTexte(){
   const d = resumeDonnees();
   return ['CONSEIL ' + String(settings.pharmacie || 'Pharmacie').toUpperCase()].concat(
     d.situation.map(([k, v]) => k + ' : ' + v), '',
-    d.pris.length ? ['Produits conseillés :'] : [], d.pris.map(z => '- ' + (z.p ? nomAffiche(z.p) + ' (' + prixP(z.p) + ')' : z.sinon) + (z.dire ? ' : ' + z.dire : '')), '',
+    d.pris.length ? ['Produits conseillés :'] : [], d.pris.map(z => '- ' + (z.p ? nomAffiche(z.p) + (WEB ? '' : ' (' + prixP(z.p) + ')') : z.sinon) + (z.dire ? ' : ' + z.dire : '')), '',
     d.vigil.length ? ['À vérifier :'].concat(d.vigil.map(t => '- ' + t), '') : [],
     d.conseils.length ? ['Conseils :'].concat(d.conseils.map(t => '- ' + t), '') : [],
     d.alertes.length ? ['Voir un médecin :'].concat(d.alertes.map(([l, t]) => '- ' + l + ' : ' + t)) : []).join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -6133,7 +6144,7 @@ VIEWS.resume = VIEWS.resumepro = function(){
     ${d.vigil.length ? `<div class="warn">${d.vigil.map(t => `<span>${d.vigil.length > 1 ? '• ' : ''}${esc(t)}</span>`).join('')}</div>` : ''}
     ${d.pris.length ? `<div class="card res-prod"><div class="label">Produits conseillés</div>
       ${d.pris.map(z => `<div class="res-l">${z.p ? imgProd(z.p, 'pimg') : ''}<div class="grow"><b>${esc(z.p ? nomAffiche(z.p) : z.sinon)}</b>${z.dire ? `<span class="small">${esc(z.dire)}</span>` : ''}</div><span class="res-prix">${z.p ? prixP(z.p) : 'Au comptoir'}</span><button class="res-x noprint" onclick="resumePris('${z.cle}',false)" aria-label="Retirer ${esc(z.p ? nomAffiche(z.p) : z.sinon)}">×</button></div>`).join('')}
-      ${d.total ? `<div class="res-tot"><span>Total</span><b>${prix(d.total)}</b></div>` : ''}</div>` : '<div class="card"><p class="small">Aucun produit retenu : conseil oral.</p></div>'}
+      ${d.total && !WEB ? `<div class="res-tot"><span>Total</span><b>${prix(d.total)}</b></div>` : ''}</div>` : '<div class="card"><p class="small">Aucun produit retenu : conseil oral.</p></div>'}
     ${d.autres.length ? `<details class="card noprint"><summary><b>Ajouter un produit (${d.autres.length})</b></summary>${d.autres.map(z => `<button class="res-plus" onclick="resumePris('${z.cle}',true)"><span>${esc(z.p ? nomAffiche(z.p) : z.sinon)}<br><span class="small">${esc(z.r.label)}</span></span><b>+ Ajouter</b></button>`).join('')}</details>` : ''}
     ${d.conseils.length ? `<div class="card conseils"><div class="label">${d.pro ? 'À dire au patient' : 'Nos conseils'}</div>${d.conseils.map(t => `<div>• ${esc(t)}</div>`).join('')}</div>` : ''}
     ${d.alertes.map(([l, t]) => `<div class="rx-alerte">${SVG_ALERTE}<div><b>Quand consulter${d.alertes.length > 1 ? ' · ' + esc(l) : ''}</b><span>${esc(t)}</span></div></div>`).join('')}
@@ -6326,7 +6337,7 @@ VIEWS.recherche = function(){
       </div></div>
       <div class="rx-corps">
         ${demande ? `<div class="rx-demande"><b>Prenez-vous un médicament tous les jours ?</b><p class="small">Certains produits ne vont pas avec un traitement.</p><div class="seg mini"><button class="opt" onclick="rxTraitement(true)">Oui</button><button class="opt" onclick="rxTraitement(false)">Non</button></div></div>` : horsPublic(x.id, O) || motifVide(x, O) ? `<div class="rx-equipe">${esc(horsPublic(x.id, O) || 'Pas de produit proposé d’office ' + (O.grossesse ? 'pendant la grossesse ou l’allaitement' : O.public === 'bebe' ? 'pour un bébé' : 'pour un enfant') + ' : votre pharmacien choisit avec vous.')}</div>` : ess.length ? `<div class="rx-titre">${ess.length > 1 ? 'L’essentiel, dans l’ordre' : 'L’essentiel'}</div>${ess.map((y, i) => etape(y, i + 1, false)).join('')}` : ''}
-        ${!demande && choisis.length > 1 ? `<div class="rx-total"><span>L’essentiel : ${choisis.length} produits</span><b>${prix(total)}</b></div>` : ''}
+        ${!WEB && !demande && choisis.length > 1 ? `<div class="rx-total"><span>L’essentiel : ${choisis.length} produits</span><b>${prix(total)}</b></div>` : ''}
         ${plus.length ? `${ess.length ? '<div class="rx-titre">Pour compléter</div>' : ''}${plus.map(y => etape(y, 0, true)).join('')}` : ''}
         ${x.regles.some(y => y.r.comp && (y.l.length || y.r.sinon)) ? `<p class="rx-dire" style="font-style:italic;margin:4px 0 10px">${O.medocs ? 'Vous prenez un traitement : faites vérifier au comptoir qu’un complément alimentaire vous convient.' : 'Compléments alimentaires : signalez au comptoir vos traitements, une grossesse ou un problème de santé.'}</p>` : ''}
         ${ORDO_ALERTES[x.id] && (x.id === 'cystite' || !horsPublic(x.id, O)) ? `<div class="rx-alerte">${SVG_ALERTE}<div><b>Quand demander conseil</b><span>${esc(ORDO_ALERTES[x.id])}</span></div></div>` : ''}
@@ -6707,7 +6718,7 @@ function colVitrine(x, num){
     <button class="vt-photo" onclick="detailProduit('${e}')" aria-label="Détails : ${esc(nomAffiche(p))}"><span class="vt-marque" aria-hidden="true">${esc(marqueAffichee(p))}</span>${imgProd(p, 'vt-img')}</button>
     <div class="vt-txt">
       <div class="vt-nom">${esc(nomAffiche(p))}${ETOILE_PH(p)}</div>
-      <div class="vt-prix">${prixP(p)}</div>
+      ${WEB ? '' : `<div class="vt-prix">${prixP(p)}</div>`}
       ${badges ? `<div class="badges">${badges}</div>` : ''}
       ${manque.map(t => `<p class="small">${t}</p>`).join('')}
       <p class="vt-use">${esc(p.conseil || x.dire)}</p>
@@ -6728,7 +6739,7 @@ function vitrine(r, t){
     const seul = !ess.length || !plus.length;
     const cols = unRang ? (seul ? Math.max(liste.length, 3) : liste.length) : empile;
     return `<section class="vt-grp ${classe}" style="--n:${cols};--f:${cols}">
-      <h2>${nom}${t.tot(liste) > 0 ? ` <span>${prix(t.tot(liste))}</span>` : ''}</h2>
+      <h2>${nom}${!WEB && t.tot(liste) > 0 ? ` <span>${prix(t.tot(liste))}</span>` : ''}</h2>
       <div class="vt-rang">${liste.map((x, i) => colVitrine(x, numeros ? i + 1 : 0)).join('')}</div>
     </section>`;
   };
@@ -6748,7 +6759,7 @@ function vitrine(r, t){
     ${LIGNE_EQUIPE()}
     <div class="spacer"></div>
     <div class="vt-barre noprint">
-      <div class="vt-total">${t.tot(ess) > 0 ? `<b>${prix(t.tot(ess))}</b><span>${nomEss.toLowerCase()}${t.tot(plus) > 0 ? `, ${prix(t.tot(ess) + t.tot(plus))} avec tout` : ''}</span>` : ''}</div>
+      <div class="vt-total">${!WEB && t.tot(ess) > 0 ? `<b>${prix(t.tot(ess))}</b><span>${nomEss.toLowerCase()}${t.tot(plus) > 0 ? `, ${prix(t.tot(ess) + t.tot(plus))} avec tout` : ''}</span>` : ''}</div>
       ${t.actions}
     </div>`;
 }
@@ -7035,7 +7046,7 @@ function produitsPublics(){
   });
 }
 const MARQUE_PUB = '[CONSEIL-PUBLICATION]';
-const CHAMPS_PUBLICS = ['ean', 'nom', 'nomPatient', 'marque', 'labo', 'gamme', 'forme', 'prix', 'univers', 'etape', 'besoins', 'types_peau',
+const CHAMPS_PUBLICS = ['ean', 'nom', 'nomPatient', 'marque', 'labo', 'gamme', 'forme', 'univers', 'etape', 'besoins', 'types_peau',
   'zones', 'precautions', 'conseil', 'teints', 'modeEmploi', 'allegations', 'produitAssocie', 'prise', 'coeur', 'nature'];
 const REGLAGES_PUBLICS = ['pharmacie', 'zones', 'gammesPrio', 'moisPeremption', 'univers', 'labosPrio', 'produitsPrio', 'prioTop', 'masques'];
 /* Photos : envoyées à part, par paquets, et seulement celles que les téléphones n'ont pas encore. */
@@ -7101,8 +7112,8 @@ function basePublique(){
     for(const k of ['besoins', 'types_peau', 'zones', 'precautions']) if(!q[k]) q[k] = [];
     for(const k of ['nom', 'marque', 'gamme', 'etape', 'conseil']) if(!q[k]) q[k] = '';
     if(clePhoto(p)) q.ph = clePhoto(p);
-    Object.assign(q, {stock:1, peremption:'', valide:!!(p.valide && !p.ignore)});
-    if(p.ignore) q.ignore = true;          // ni quantités ni dates
+    Object.assign(q, {prix:Number(p.prix) > 0 ? 1 : 0, stock:1, peremption:'', valide:!!(p.valide && !p.ignore)});
+    if(p.ignore) q.ignore = true;          // ni prix, ni quantités, ni dates
     l.push(q);
   }
   const reglages = {};
@@ -7140,7 +7151,7 @@ function cartePublication(){
   const d = meta.publie;
   return `<div class="card">
       <div class="label">Téléphones des patients</div>
-      <p class="small">À refaire après un import ou des fiches modifiées. Partent les produits en stock avec une fiche validée ou proposés dans les maux, et leurs photos : ni quantités, ni médicaments, ni code PIN.</p>
+      <p class="small">À refaire après un import ou des fiches modifiées. Partent les produits en stock avec une fiche validée ou proposés dans les maux, et leurs photos : ni prix, ni quantités, ni médicaments, ni code PIN.</p>
       ${DISPO.mail ? `<button class="btn primary" onclick="publierBase()"${S.publication ? ' disabled' : ''}>${S.publication ? 'Publication…' : 'Publier sur les téléphones'}</button>`
         : '<p class="small">Disponible quand l’appli est ouverte dans Claude avec Gmail connecté.</p>'}
       ${S.pubPhotos ? `<p class="small" role="status">${esc(S.pubPhotos)}</p>` : ''}
