@@ -459,6 +459,7 @@ details.card:not([open]){gap:0}
 .vt-photo .vt-img{position:relative;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
 .vt-photo .vt-img:not(.att){background-color:#fff}
 :where(.btn)>svg:where(.ic){width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.avis-g{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 16px;background:#fff;border:1px solid var(--line);border-radius:14px;color:inherit;text-decoration:none}.avis-g>span{flex:1;display:flex;flex-direction:column;gap:2px}.avis-g svg{width:24px;height:24px;flex:none}.avis-g i{font-style:normal;font-size:20px;color:var(--acc)}
 .qr-jour{font-size:44px;font-weight:700;letter-spacing:8px;line-height:1.1;color:var(--acc);font-variant-numeric:tabular-nums}.codejour .btn{width:auto;margin:0;padding:8px 12px;min-height:44px;font-size:14px}.codejour span{flex:1}
 .codejour{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:12px}.codejour b{font-size:24px;letter-spacing:4px;font-variant-numeric:tabular-nums}
 .vt-photo .planche.vt-img{flex:none;width:130px;height:130px}
@@ -630,11 +631,12 @@ const ASTUCES = {
   solaire:['Les gélules ne remplacent pas la crème solaire, le chapeau et l’ombre.']
 };
 const ASTUCES_PEAU = ['Le soir, nettoyez toujours votre peau avant de dormir, même sans maquillage.', 'Peau réactive : testez un nouveau produit 2 ou 3 jours sur une petite zone.'];
+const genesDe = a => [a.besoin, a.besoin2, a.besoin3].filter(b => b && b !== 'aucune');
 function geste(x){
   const et = x.etape || x.e;
   if(S.univers === 'peau'){
     const a = S.answers;
-    for(const b of [a.besoin, a.besoin2]) if(b && GESTES_BESOIN[b] && GESTES_BESOIN[b][et]) return GESTES_BESOIN[b][et];
+    for(const b of genesDe(a)) if(GESTES_BESOIN[b] && GESTES_BESOIN[b][et]) return GESTES_BESOIN[b][et];
     return (GESTES[a.zone] || GESTES.visage)[et] || '';
   }
   return typeof GESTES[et] === 'string' ? GESTES[et] : '';
@@ -692,7 +694,7 @@ function conseilsSolaire(a, dit){
   dit('longtemps', 'Une crème solaire ne permet pas de s’exposer plus longtemps.');
 }
 function conseilsPeau(a, dit, astuces){
-  const visage = a.zone === 'visage', bs = [a.besoin, a.besoin2].filter(b => b && b !== 'aucune');
+  const visage = a.zone === 'visage', bs = genesDe(a);
   astuces(bs, 0);
   if(a.grossesse === 'oui' && visage) dit('grossesse', 'Enceinte ou allaitante : protégez bien le visage, le soleil favorise le masque de grossesse.', true);
   if(a.traitement === 'oui' || a.traitement === 'nsp') dit('traitement', 'Traitement en cours : demandez-nous avant d’ajouter un soin, et protégez la zone traitée du soleil.', true);
@@ -1097,7 +1099,7 @@ const SPECIFIQUES = [
 /* Ce que la personne a réellement demandé dans ses réponses. */
 function demandes(){
   const a = S.answers || {};
-  const V = new Set([a.besoin, a.besoin2, a.peau, a.type, a.public].concat(liste(a.besoins), liste(a.expo), liste(a.particularite), liste(a.carac)).filter(Boolean));
+  const V = new Set([a.besoin, a.besoin2, a.besoin3, a.peau, a.type, a.public].concat(liste(a.besoins), liste(a.expo), liste(a.particularite), liste(a.carac)).filter(Boolean));
   if(a.grossesse === 'oui') V.add('grossesse');
   return V;
 }
@@ -1190,7 +1192,7 @@ function alertesQuestions(){
 function prioritesTexte(){
   if(S.univers !== 'peau') return UNIVERS[S.univers].profil(S.answers).priorites;
   const B = BESOINS[S.answers.zone];
-  return [B[S.answers.besoin], S.answers.besoin2 && S.answers.besoin2 !== 'aucune' ? B[S.answers.besoin2] : null].filter(Boolean);
+  return genesDe(S.answers).map(b => B[b]).filter(Boolean);
 }
 
 /* ---------- stockage ----------
@@ -2467,8 +2469,8 @@ function affinerRoutine(){
 function questionsPeau(z, b){
   return [
     {id:'zone', skip:settings.zones.length < 2, t:'De quelle zone voulez-vous prendre soin ?', o:settings.zones.map(v => [v, ZONES[v]])},
-    {id:'genes', multi:true, max:2, ordre:true, t:'Qu’est-ce qui vous gêne ?', o:b, alerte:v => liste(v).includes('eczema') ? ALERTE_ECZEMA : null,
-      s:liste(S.suggest.genes).length ? `${S.ai ? 'Repris de la photo' : 'Repris du dessin'} : décochez ou changez si besoin. Deux choix au maximum${liste(S.suggest.genes).length > 2 ? ', les plus marqués sont cochés' : ''}.` : 'Deux choix au maximum, le plus gênant en premier.'},
+    {id:'genes', multi:true, max:3, ordre:true, t:'Qu’est-ce qui vous gêne ?', o:b, alerte:v => liste(v).includes('eczema') ? ALERTE_ECZEMA : null,
+      s:liste(S.suggest.genes).length ? `${S.ai ? 'Repris de la photo' : 'Repris du dessin'} : décochez ou changez si besoin. Trois choix au maximum${liste(S.suggest.genes).length > 3 ? ', les plus marqués sont cochés' : ''}.` : 'Trois choix au maximum, le plus gênant en premier.'},
     {id:'peau', t:'Comment est votre peau ?', s:'Pensez à votre peau en fin de journée.', skip:z!=='visage',
       o:[['grasse','Grasse, brille partout'],['mixte','Mixte, brille sur le front et le nez'],['normale','Normale'],['seche','Sèche, tire']]},
     {id:'teint', t:'Quel est votre teint ?', s:'Certaines gammes sont faites pour les peaux claires, mates ou foncées.', o:[['clair','Clair, rougit ou brûle facilement'],['mat','Mat, intermédiaire'],['fonce','Foncé, peau noire ou métisse']]},
@@ -2483,8 +2485,8 @@ function questionsPeau(z, b){
       alerte:v => v !== 'non' ? ['Votre pharmacien prend le relais','Avec un traitement en cours, pas de soin actif (anti-imperfections, exfoliant, anti-âge) : votre pharmacien vous conseille.'] : null}
   ].filter(q => !q.skip);
 }
-/* Le moteur de choix lit « besoin » et « besoin2 » : ce sont les deux gênes cochées, dans l'ordre. */
-function poserGenes(l){ const a = S.answers; a.genes = l.length ? l : undefined; a.besoin = l[0]; a.besoin2 = l.length ? l[1] || 'aucune' : undefined; }
+/* Le moteur de choix lit « besoin », « besoin2 » et « besoin3 » : les gênes cochées, dans l'ordre. */
+function poserGenes(l){ const a = S.answers; a.genes = l.length ? l : undefined; a.besoin = l[0]; a.besoin2 = l.length ? l[1] || 'aucune' : undefined; a.besoin3 = l[2]; }
 /* Après la zone : dessin à toucher ou photo, seulement pour le visage d'un adulte. */
 const etapeVisage = () => S.univers === 'peau' && S.answers.zone === 'visage' && !S.modif && !S.affine && S.profil && S.profil.age !== 'mineur' ? (settings.sansIA ? 'toucher' : photoIA() ? 'consent' : '') : '';
 const rangQuestion = id => Math.max(0, questions().findIndex(q => q.id === id));
@@ -2503,7 +2505,7 @@ function repondre(id, v){
     let l = liste(a[id]);
     if(l.includes(v)) l = l.filter(x => x !== v);
     else if(v === q.seul) l = [v];
-    else { l = l.filter(x => x !== q.seul); if(q.max && l.length >= q.max){ if(id === 'genes') toast('Deux choix au maximum : décochez-en un d’abord.'); return; } l = l.concat([v]); }
+    else { l = l.filter(x => x !== q.seul); if(q.max && l.length >= q.max){ if(id === 'genes') toast('Trois choix au maximum : décochez-en un d’abord.'); return; } l = l.concat([v]); }
     a[id] = l.length ? l : undefined;
     if(id === 'genes') poserGenes(l);
     if(id === 'secu'){ a.grossesse = l.includes('grossesse') ? 'oui' : 'non'; a.traitement = l.includes('traitement') ? 'oui' : 'non'; }
@@ -2512,7 +2514,7 @@ function repondre(id, v){
     if(q.auto && v === q.seul && l.includes(v)) S.autoT = setTimeout(() => { if(S.screen === 'questions' && S.q === i0 && liste(S.answers[id]).includes(v)) suivant(); }, 300);
     return;
   }
-  if(S.univers === 'peau' && id === 'zone'){ S.zoneOk = true; if(a.zone !== v){ delete a.besoin; delete a.besoin2; delete a.genes; delete a.peau; S.suggest = {}; S.ai = null; S.aiError = ''; S.usedPhoto = false; S.touche = null; } }
+  if(S.univers === 'peau' && id === 'zone'){ S.zoneOk = true; if(a.zone !== v){ delete a.besoin; delete a.besoin2; delete a.besoin3; delete a.genes; delete a.peau; S.suggest = {}; S.ai = null; S.aiError = ''; S.usedPhoto = false; S.touche = null; } }
   if(id === 'besoin' && a.besoin2 === v) delete a.besoin2;
   if(id === 'public' && v === 'enfant' && a.direct && liste(a.besoins).some(b => !nutriOk(b, 'enfant')))   // sujet non proposé chez l'enfant : retour au choix des sujets, le reste reste coché
     return nutriRetour('enfant', liste(a.besoins), 'Un sujet choisi n’est pas proposé chez l’enfant : il a été retiré.');
@@ -2587,10 +2589,10 @@ function preremplir(){
   suggerer(a.observations || {});
   if(a.teint){ S.answers.teint = a.teint; S.suggest.teint = a.teint; }
 }
-/* Les deux gênes les plus marquées sont cochées d'avance ; les autres restent signalées dans la liste. */
+/* Les trois gênes les plus marquées sont cochées d'avance ; les autres restent signalées dans la liste. */
 function suggerer(obs){
   const tri = Object.keys(BESOINS[S.answers.zone]).filter(k => (obs[k]||0) >= 1).sort((x,y) => obs[y] - obs[x]);
-  if(tri.length){ S.suggest.genes = tri; poserGenes(tri.slice(0, 2)); }
+  if(tri.length){ S.suggest.genes = tri; poserGenes(tri.slice(0, 3)); }
 }
 function boutonPhoto(txt){
   return `<label class="btn primary">${esc(txt)}<input type="file" accept="image/*" capture="environment" class="hidden" onchange="photoPrise(this)"></label>`;
@@ -2601,7 +2603,7 @@ function niveauTxt(n){ return ['Absent','Léger','Marqué'][Number(n)||0] || '';
 /* =========================================================
    Moteur de règles : choix des produits dans le stock
    ========================================================= */
-function classer(etape, marques, souple){
+function classer(etape, marques, souple, couvertes){
   const a = S.answers, z = a.zone;
   const peau = z === 'visage' ? a.peau : null;
   const exclus = new Set();
@@ -2609,8 +2611,8 @@ function classer(etape, marques, souple){
   exclus.add('bebe');
   if(a.grossesse === 'oui') exclus.add('grossesse');
   if(a.sensible === 'oui' || a.sensible === undefined) exclus.add('sensible');      // pas encore demandé (conseil express) : on reste prudent
-  if([a.besoin, a.besoin2].includes('eczema')){ exclus.add('actif'); exclus.add('sensible'); }   // peau atopique : ni actif, ni produit déconseillé peau sensible
-  const b2 = a.besoin2 && a.besoin2 !== 'aucune' ? a.besoin2 : null;
+  if(genesDe(a).includes('eczema')){ exclus.add('actif'); exclus.add('sensible'); }   // peau atopique : ni actif, ni produit déconseillé peau sensible
+  const b2 = a.besoin2 && a.besoin2 !== 'aucune' ? a.besoin2 : null, b3 = a.besoin3 || null;
   const liste = [];
   for(const p of produits){
     if(universDe(p) !== 'peau' || !p.valide || p.etape !== etape || !(p.stock > 0)) continue;
@@ -2639,11 +2641,16 @@ function classer(etape, marques, souple){
     let s = 0;
     if(/\bintimes?\b|zones? sens/.test(norm((p.nom || '') + ' ' + nomAffiche(p)))) continue;   // soin des zones intimes : trouvé par la recherche, jamais proposé d'office pour le visage ou les bras
     const vise = b => b === 'eczema' ? ['eczema', 'secheresse', 'sensible'].some(x => p.besoins.includes(x)) : p.besoins.includes(b);   // eczéma : les fiches sont rarement marquées « eczéma », on accepte peau sèche ou sensible
-    const m1 = vise(a.besoin), m2 = b2 && vise(b2);
-    if(m1 || m2){ if(([a.besoin, b2].includes('eczema')) && MOT_ATOPIE.test(norm([p.nom, p.marque, p.gamme].join(' ')))) s += 8; }
+    const m1 = vise(a.besoin), m2 = b2 && vise(b2), m3 = b3 && vise(b3);
+    if(m1 || m2 || m3){ if((genesDe(a).includes('eczema')) && MOT_ATOPIE.test(norm([p.nom, p.marque, p.gamme].join(' ')))) s += 8; }
     if(m1) s += 10;
     if(m2) s += 5;
-    if(!m1 && !m2){
+    if(m3) s += 3;
+    if(b3 && couvertes && etape !== 'nettoyer'){      // trois gênes : la première d'abord, puis ce qu'aucun produit ne traite encore
+      if(!couvertes.has(a.besoin)) s += m1 ? 25 : 0;
+      else for(const [b, ok] of [[b2, m2], [b3, m3]]) if(ok && !couvertes.has(b)) s += 11;
+    }
+    if(!m1 && !m2 && !m3){
       if(etape === 'traiter' || etape === 'booster') continue;   // un soin ciblé doit viser la gêne
       if(p.besoins.includes('tous')) s += 2;
     }
@@ -2653,7 +2660,7 @@ function classer(etape, marques, souple){
     if((p.teints || []).length && a.teint){ if(!p.teints.includes(a.teint)) continue; s += 8; }   // gamme pensée pour un teint : seulement pour ce teint, et en tête
     if(etape === 'hydrater' && z === 'visage' && spfDe(p) >= 30){
       if(a.spf === 'oui') s += 12;                                           // le patient veut une crème qui protège
-      else if(a.spf !== 'non') s += (a.besoin === 'taches' || b2 === 'taches') ? 6 : 3;
+      else if(a.spf !== 'non') s += genesDe(a).includes('taches') ? 6 : 3;
     }   // crème de jour avec SPF : couvre aussi l'étape Protéger
     let defaut = 0;
     if(etape === 'hydrater' && TEINTEE.test(norm((p.nom || '') + ' ' + nomAffiche(p)))) defaut += 14;   // crème teintée : possible, mais pas en premier choix
@@ -2667,7 +2674,7 @@ function classer(etape, marques, souple){
     s -= defaut + mal;
     s += bonusAffinite(p, marques);              // même gamme ou même marque que les produits déjà choisis : ils vont ensemble
     s += tirage(p);                              // départage entre ex-aequo : tirage propre à ce patient
-    liste.push({p, s, defaut:!!(defaut || mal), m1:!!m1, m2:!!m2});
+    liste.push({p, s, defaut:!!(defaut || mal), m1:!!m1, m2:!!(m2 || m3)});
   }
   // Bio ou naturel : la même gêne, et un soin fait pour la zone s'il l'était.
   const tous = preferNature(liste.sort((x, y) => y.s - x.s), (x, t) => x.m1 >= t.m1 && (x.m1 || x.m2) >= (t.m1 || t.m2) && ((t.p.zones || []).length !== 1 || (x.p.zones || []).length === 1) && (etape !== 'hydrater' || !estHuile(x.p) || estHuile(t.p)), etape === 'hydrater', x => (x.m1 ? 2 : 0) + (x.m2 ? 1 : 0)).map(x => x.p);   // une crème sans SPF laisse l'étape Protéger proposer un solaire
@@ -2699,11 +2706,17 @@ function calculer(){
     const force = S.force && S.force[e] && tous.find(q => q.ean === S.force[e]);
     return force || (l.length ? l[(S.alt[e] || 0) % l.length] : null);
   };
+  const couvertes = new Set();
   for(const e of steps){
-    let l = classer(e, marques);
-    if(!l.length && e === 'traiter') l = classer(e, marques, true);        // boutons sur peau sèche ou normale : soins ciblés doux (patchs, stop-boutons), sans actif fort
+    let l = classer(e, marques, false, couvertes);
+    if(!l.length && e === 'traiter') l = classer(e, marques, true, couvertes);        // boutons sur peau sèche ou normale : soins ciblés doux (patchs, stop-boutons), sans actif fort
+    if(a.besoin3 && e === 'traiter' && !l.some(p => p.besoins.includes(a.besoin))){                  // idem si seules les autres gênes ont un soin : la première garde le sien
+      const doux = classer(e, marques, true, couvertes).filter(p => p.besoins.includes(a.besoin));
+      if(doux.length) l = doux.concat(l.filter(p => !doux.includes(p)));
+    }
     choix[e] = prendre(e, l);
     compterMarque(marques, choix[e]);
+    if(choix[e] && (e === 'traiter' || e === 'booster')) genesDe(a).forEach(b => { if(choix[e].besoins.includes(b)) couvertes.add(b); });
   }
   /* Protéger : déjà couvert si la crème hydratante a un SPF 30 ou plus ; sinon, solaire visage du stock adapté à la gêne. */
   let combine = 0;
@@ -2712,7 +2725,7 @@ function calculer(){
     if(h && spfDe(h) >= 30){ choix.proteger = null; combine = spfDe(h); S.nbChoix.proteger = 0; }
     else if(!choix.proteger && a.zone === 'visage' && settings.univers.includes('solaire')){
       const poids = {tous:1, spf50:2};
-      [a.besoin, a.besoin2].forEach(b => { if(b === 'taches') poids.taches = 10; if(b === 'imperfections' || b === 'brillances') poids.imperfections = 10; if(b === 'rougeurs') poids.allergie = 3; });
+      genesDe(a).forEach(b => { if(b === 'taches') poids.taches = 10; if(b === 'imperfections' || b === 'brillances') poids.imperfections = 10; if(b === 'rougeurs') poids.allergie = 3; });
       const exclus = new Set(['bebe']); if(a.grossesse === 'oui') exclus.add('grossesse');
       const deja = new Set(Object.values(choix).filter(Boolean).map(p => p.ean));
       choix.proteger = prendre('proteger', classerSlot('solaire', {etape:'sol_visage', requis:[]}, {poids, exclus}, deja, marques));
@@ -3424,6 +3437,8 @@ document.addEventListener('fullscreenchange', () => document.documentElement.cla
 const btnAccueil = (action, lib) => `<button class="pill ico" onclick="${action}" aria-label="${esc(lib)}" title="${esc(lib)}">${ICO_ACCUEIL}</button>`;
 /* Accueil patient : les réponses sont effacées, comme avec « Terminer ». */
 function allerAccueil(){ enregistrer(); reset(); go('accueil'); }
+/* Version téléphone : avis Google, à l'accueil et à la fin d'un conseil. */
+const lienAvis = () => WEB && ['accueil', 'routines', 'resume'].includes(S.screen) ? `<a class="avis-g noprint" href="https://search.google.com/local/writereview?placeid=ChIJtZC53xgmVQ0RmwafDnxETvw" target="_blank" rel="noopener">${ETOILE}<span><b>Laissez-nous un avis</b><span class="small">Sur Google, avec votre compte</span></span><i aria-hidden="true">›</i></a>` : '';
 function render(){
   if(!PRET){ document.getElementById('app').innerHTML = `<header>${logo()}</header><div class="chargement"><span class="spin"></span><h1>Chargement…</h1><p class="sub">Récupération de la base produits.</p></div>`; return; }
   if(WEB){ if(porteFermee()) S.screen = 'porte'; else if(['porte', 'pin', 'code', 'fin'].includes(S.screen) || VUES_PRO.includes(S.screen)) S.screen = 'accueil'; }
@@ -3439,7 +3454,7 @@ function render(){
   document.getElementById('app').className = (render.vue === S.screen + S.q ? 'fixe-ecran ' : '') + (['ordo', 'scanc'].includes(S.screen) ? 'tres-large' : ['accueil', 'rubrique', 'recherche', 'routines', 'marques', 'pro', 'galerie', 'jumeaux'].includes(S.screen) ? 'large' : '');   // même écran : pas de fondu
   render.vue = S.screen + S.q;
   const parBas = PRO && VUES_PRO.includes(S.screen) && S.screen !== 'fiche' ? parentPro(S.screen) : null;
-  document.getElementById('app').innerHTML = `<header class="noprint${(PRO && VUES_PRO.includes(S.screen)) ? ' colle' : ECRANS_RETOUR.includes(S.screen) ? ' fixe' : ''}">${tete}</header>` + VIEWS[S.screen]()
+  document.getElementById('app').innerHTML = `<header class="noprint${(PRO && VUES_PRO.includes(S.screen)) ? ' colle' : ECRANS_RETOUR.includes(S.screen) ? ' fixe' : ''}">${tete}</header>` + VIEWS[S.screen]() + lienAvis()
     + (parBas ? `<div class="spacer"></div><button class="btn ghost noprint" onclick="retourPro()">‹ ${NOM_RETOUR[parBas] || 'Retour'}</button>` : '');
   armerVerrou();
   armerInactivite();
